@@ -15,7 +15,7 @@ games/<TITLEID> <Game name>/
     external/<Mod name>.json          a mod hosted by its author (not copied here)
 ```
 
-Contributors write `mod.json` and the files. `mod.json` may name the parameters for the add-ons list:
+Contributors write `mod.json` (with `author` and `license`, shown by the site and the emulator) and the files. `mod.json` may name the parameters for the add-ons list:
 `"parameters": {"fps": {"label": {"en": "Frame rate", "fr": "Images par seconde"}, "unit": "fps"}}`. `tools/nxdb_build.py` derives the rest: build ids and versions
 (`@nsobid-`, `@version`), parameters (`param`, live or not), the kind (patch, cheat, mod), sizes and SHA-256.
 
@@ -51,7 +51,9 @@ author's archive, checks its size and SHA-256, and installs the files under `roo
 - `versions` are the game versions the author supports, shown next to the installed version (empty: not stated).
 - `root` is the folder in the archive that holds `exefs/`, `romfs/` or `cheats/` (empty: the archive root). Only
   those three folders are installed. A title ID in `root` must be the game's.
-- `license` or `permission` is required: list only mods whose author allows it.
+- `author` and `license` (or `permission`) are required, and the site and the emulator show both. `license` is the
+  author's license for the mod itself; `"none"` means the author states none: NXDB only links to their public file
+  and says so.
 - Only zip archives for now. The link pins one file: when the author publishes a new one, update `url`, `sha256`
   and `size`. If the hash no longer matches, the emulator offers the homepage instead.
 

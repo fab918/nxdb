@@ -1,0 +1,16 @@
+{
+    "name": "UltraCam",
+    "kind": "mod",
+    "languages": [],
+    "url": "https://raw.githubusercontent.com/MaxLastBreath/nx-optimizer/1b19375d4b9886a27a2daa15c899145fe4d87d0e/scripts/Mods/UltraCam/UltraCamBeyond.zip",
+    "format": "zip",
+    "sha256": "69166ea16caf3bebcf2e451beecb92579060f9f5021a5d7c889f78dc88f2f15f",
+    "size": 127980,
+    "root": "",
+    "homepage": "https://github.com/MaxLastBreath/nx-optimizer",
+    "versions": ["1.1.0", "1.1.1", "1.1.2", "1.2.0", "1.2.1"],
+    "author": "MaxLastBreath",
+    "description": "UltraCam Beyond 2.6.1: framerate logic for high fps and a free camera. Settings are made with NX Optimizer.",
+    "license": "CC-BY-NC-2.0",
+    "builds": []
+}

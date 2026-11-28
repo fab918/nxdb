@@ -101,6 +101,7 @@ def read_mod(folder):
     meta = json.loads((folder / 'mod.json').read_text(encoding='utf-8'))
     check(meta.get('name') == folder.name, f'{folder}: mod.json name differs from the folder')
     check(meta.get('license') or meta.get('permission'), f'{folder}: needs a license or a permission')
+    check(meta.get('author'), f'{folder}: mod.json needs the author (the people who made the patch)')
     builds, params, kinds = [], None, set()
     for path in sorted(folder.rglob('*')):
         if not path.is_file():
@@ -137,7 +138,7 @@ def read_mod(folder):
         check(isinstance(entry.get('unit', ''), str), f'{folder}: parameter {name}: unit must be a string')
     payload = stored_zip(folder)
     return {
-        'name': meta['name'], 'description': meta.get('description', ''), 'license': meta.get('license') or '',
+        'name': meta['name'], 'description': meta.get('description', ''), 'license': meta.get('license') or 'permission',
         'kind': 'mod' if 'mod' in kinds else 'patch' if 'patch' in kinds else 'cheat',
         'enabled_by_default': bool(meta.get('enabled_by_default', True)),
         'builds': builds, 'params': params or [], 'payload': payload, 'labels': labels, 'author': meta.get('author', ''),
@@ -169,7 +170,8 @@ def mod_builds(names):
         elif top == 'cheats' and low.endswith('.txt'):
             builds.add((Path(rel).stem.upper(), ''))
             kinds.add('cheat')
-        elif top == 'romfs':
+        elif top == 'romfs' or (top == 'exefs' and '/' in rel):
+            # romfs files, or exefs code that replaces or adds a module (subsdk*, main.npdm)
             kinds.add('mod')
     return sorted(builds), kinds
 
@@ -180,6 +182,7 @@ def read_external(path):
     where = str(path)
     check(entry.get('name') == path.stem and not BAD_NAME.search(path.stem), f'{where}: name must be the file name')
     check(entry.get('license') or entry.get('permission'), f"{where}: needs the license or the author's permission")
+    check(entry.get('author'), f'{where}: needs the author')
     for key in ('url', 'homepage'):
         check(str(entry.get(key, '')).startswith('https://'), f'{where}: {key} must be an https URL')
     check(len(entry.get('sha256', '')) == 64 and HEX.match(entry['sha256']), f'{where}: sha256 of the archive')
@@ -261,6 +264,7 @@ def encode(games, revision):
         for mod in game['mods']:
             r += s(mod['name']) + struct.pack('<BB', KINDS[mod['kind']], int(mod['enabled_by_default']))
             r += sha256(mod['payload']) + struct.pack('<I', len(mod['payload'])) + s(mod['description']) + s(mod['license'])
+            r += s(mod['author'])
             r += struct.pack('<B', len(mod['builds']))
             for build, version in mod['builds']:
                 r += build_id(build) + s(version)
@@ -341,7 +345,7 @@ class Reader:
             mod.update(kind=[k for k, v in KINDS.items() if v == kind][0], enabled_by_default=bool(flags & 1))
             mod['payload'] = raw(32).hex()
             mod['payload_size'] = take('<I')
-            mod['description'], mod['license'] = text(), text()
+            mod['description'], mod['license'], mod['author'] = text(), text(), text()
             mod['builds'] = [(raw(32).hex().upper(), text()) for _ in range(take('<B'))]  # zero-padded to 32 bytes
             mod['params'] = []
             for _ in range(take('<B')):

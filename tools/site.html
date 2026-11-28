@@ -188,15 +188,21 @@ function modHtml(game, m) {
     ${m.enabled_by_default ? '' : '<span class="tag">off by default</span>'}</div>
     ${m.description ? `<p>${esc(m.description)}</p>` : ''}
     <div class="meta">${versionsHtml(versionsOf(m))}${params.map(p => `<span>${p}</span>`).join('')}
-    ${m.license ? `<span>${esc(m.license)}</span>` : ''}${m.author ? `<span>by ${esc(m.author)}</span>` : ''}
+    ${m.author ? `<span>by ${esc(m.author)}</span>` : ''}<span>${licenseText(m.license)}</span>
     <a href="${repo}/tree/main/games/${encodeURIComponent(game.folder)}/mods/${encodeURIComponent(m.folder)}">Files</a></div></div>`;
+}
+// "permission": the author agreed to NXDB; "none": the author states no license, NXDB only links to their file
+function licenseText(license) {
+  if (license === 'permission') return 'With the author\'s permission';
+  if (license === 'none' || !license) return 'No license stated by the author';
+  return esc(license);
 }
 function externalHtml(e) {
   return `<div class="item"><div class="head"><span class="title">${esc(e.name)}</span><span class="tag kind">${KIND[e.kind]}</span>
     ${e.languages.map(l => `<span class="tag lang">${esc(l)}</span>`).join('')}<span class="tag">hosted by the author</span></div>
     ${e.description ? `<p>${esc(e.description)}</p>` : ''}
     <div class="meta">${versionsHtml(versionsOf(e))}<span>${size(e.size)}</span>
-    ${e.author ? `<span>by ${esc(e.author)}</span>` : ''}<span>${e.license === 'permission' ? 'With the author\'s permission' : esc(e.license)}</span><a href="${esc(e.homepage)}">Homepage</a></div></div>`;
+    ${e.author ? `<span>by ${esc(e.author)}</span>` : ''}<span>${licenseText(e.license)}</span><a href="${esc(e.homepage)}">Homepage</a></div></div>`;
 }
 function shaderHtml(s) {
   return `<div class="item"><div class="head"><span class="title">Shader pack</span><span class="tag kind">${KIND.shader}</span></div>

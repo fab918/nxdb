@@ -1,0 +1,18 @@
+{
+    "name": "Traduction française",
+    "kind": "translation",
+    "languages": [
+        "fr"
+    ],
+    "url": "https://github.com/Teleusis/undertale-NX-FR/releases/download/v1.0/Patch-FR-Undertale-Switch.zip",
+    "format": "zip",
+    "sha256": "f3fcf4eebc37007d62bbffafee06dcbc2206b9d5ed29e2d71978856f08c82290",
+    "size": 45162042,
+    "root": "010080B00AD66000",
+    "homepage": "https://github.com/Teleusis/undertale-NX-FR",
+    "versions": [],
+    "author": "Teleusis",
+    "description": "Patch FR v1.0, dialogues de la version Switch inclus.",
+    "license": "none",
+    "builds": []
+}
