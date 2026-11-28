@@ -32,6 +32,20 @@ jobs:
           if [ -n "$GITHUB_BASE_REF" ]; then base=$(git merge-base HEAD "origin/$GITHUB_BASE_REF"); else base=$BEFORE; fi
           git cat-file -e "$base^{commit}" 2>/dev/null || base=$(git rev-list --max-parents=0 HEAD)
           git diff --name-only --diff-filter=AM -z "$base" HEAD -- 'games/*/external/*.json' | xargs -0 -r python tools/nxdb_build.py external
+      # NXEmu refuses a manifest without a valid signature. The key is a repository secret, so pull requests are
+      # built unsigned and only main publishes a database.
+      - name: Sign
+        env:
+          NXDB_SIGNING_KEY: ${{ secrets.NXDB_SIGNING_KEY }}
+        run: |
+          if [ -n "$NXDB_SIGNING_KEY" ]; then python tools/nxdb_sign.py sign dist/manifest.json; else echo "no signing key: unsigned build"; fi
+      # The site serves the database too: NXEmu reads https://fab918.github.io/nxdb/db/manifest.json
+      - name: Database for the site
+        run: |
+          if [ -f dist/manifest.json.sig ]; then
+            mkdir -p dist/site/db
+            cp -r dist/manifest.json dist/manifest.json.sig dist/nxdb.bin.zst dist/payloads dist/site/db/
+          fi
       - name: Site
         uses: actions/upload-pages-artifact@v4
         with:
@@ -41,7 +55,7 @@ jobs:
         if: startsWith(github.ref, 'refs/tags/nxdb-r')
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "${GITHUB_REF_NAME}" dist/manifest.json dist/nxdb.bin.zst dist/payloads/*.zip --title "${GITHUB_REF_NAME}" --notes "NXDB ${GITHUB_REF_NAME}"
+        run: gh release create "${GITHUB_REF_NAME}" dist/manifest.json dist/manifest.json.sig dist/nxdb.bin.zst dist/payloads/*.zip --title "${GITHUB_REF_NAME}" --notes "NXDB ${GITHUB_REF_NAME}"
 
   # The site follows main: https://fab918.github.io/nxdb/
   pages:

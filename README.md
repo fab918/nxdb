@@ -11,7 +11,7 @@ games/<TITLEID> <Game name>/
         mod.json, LICENSE
         exefs/<name>.nxpatch | .pchtxt | .ips
         cheats/<build id>.txt
-    shaders/<game version>.json       a shader pack: links, hashes, the game version's context
+    shaders/<game version>.json       a shader pack: links, hashes, the game version's context, the versions it covers
     external/<Mod name>.json          a mod hosted by its author (not copied here)
 ```
 
@@ -20,7 +20,8 @@ Contributors write `mod.json` and the files. `mod.json` may name the parameters 
 (`@nsobid-`, `@version`), parameters (`param`, live or not), the kind (patch, cheat, mod), sizes and SHA-256.
 
 Shader packs (`.nxshader`, `.nxr`) are not in git: the entry gives their URL, size and SHA-256. `context` is the
-game version's identity as NXEmu computes it; the emulator takes only the pack of the version it runs.
+game version's identity as NXEmu computes it. A pack can cover several versions (`"versions": ["4.0.0", "4.0.1"]`):
+NXEmu takes the pack covering the installed version, or else the pack of the nearest version, which still helps.
 
 ## External mods
 
@@ -66,6 +67,14 @@ downloads each archive, checks size and hash, checks the paths, and reads the bu
 ```
 python tools/nxdb_build.py build --revision N     dist/manifest.json, dist/nxdb.bin.zst, dist/payloads/<sha256>.zip, dist/site/
 python tools/nxdb_build.py dump dist/nxdb.bin.zst [TITLEID]
+```
+
+`manifest.json` holds the SHA-256 of the core file and is signed (Ed25519, `tools/nxdb_sign.py`, no package needed):
+CI signs it with the `NXDB_SIGNING_KEY` secret and publishes the database with the site, at
+`https://fab918.github.io/nxdb/db/`. NXEmu refuses a manifest without a valid signature or of an older revision.
+
+```
+python tools/nxdb_sign.py keygen KEYFILE     a new key: the private key goes in the secret, the public key in NXEmu
 ```
 
 `dist/site/index.html` is the site: one static page (`tools/site.html` with the database inlined) to browse NXDB and

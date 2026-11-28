@@ -216,6 +216,11 @@ def read_shader(path):
             f = entry[key]
             check(f['url'].startswith('https://'), f'{path}: {key} url must be https')
             check(len(f['sha256']) == 64 and HEX.match(f['sha256']) and int(f['size']) > 0, f'{path}: {key} hash or size')
+    # A pack can cover several game versions (one context each); "version" alone is the one it was made from.
+    versions = entry.get('versions') or [entry.get('version', '')]
+    check(isinstance(versions, list) and all(isinstance(v, str) and v for v in versions) and len(versions) < 256,
+          f'{path}: versions lists the game versions the pack covers')
+    entry['versions'] = versions
     return entry
 
 
@@ -265,7 +270,7 @@ def encode(games, revision):
                 for v in p['values']:
                     r += s(v)
         for sh in game['shaders']:
-            r += s(sh['version']) + bytes.fromhex(sh['context'])
+            r += struct.pack('<B', len(sh['versions'])) + b''.join(s(v) for v in sh['versions']) + bytes.fromhex(sh['context'])
             for key in ('nxshader', 'recipes'):
                 f = sh.get(key, {'url': '', 'sha256': '0' * 64, 'size': 0})
                 r += s(f['url']) + bytes.fromhex(f['sha256']) + struct.pack('<I', int(f['size']))
@@ -345,7 +350,7 @@ class Reader:
                 mod['params'].append({'name': name, 'default': default, 'live': bool(live), 'values': [text() for _ in range(count)]})
             game['mods'].append(mod)
         for _ in range(shaders):
-            sh = {'version': text(), 'context': raw(32).hex()}
+            sh = {'versions': [text() for _ in range(take('<B'))], 'context': raw(32).hex()}
             for key in ('nxshader', 'recipes'):
                 sh[key] = {'url': text(), 'sha256': raw(32).hex(), 'size': take('<I')}
             game['shaders'].append(sh)
@@ -401,7 +406,7 @@ def write_site(games, revision, out):
         'external': [{k: e[k] for k in ('name', 'kind', 'homepage', 'size', 'description', 'author', 'license',
                                         'languages', 'versions')} | {'builds': [list(b) for b in e['builds']]}
                      for e in g['external']],
-        'shaders': [{'version': sh['version'], 'size': sh['nxshader']['size']} for sh in g['shaders']],
+        'shaders': [{'versions': sh['versions'], 'size': sh['nxshader']['size']} for sh in g['shaders']],
     } for g in sorted(games, key=lambda g: g['name'].lower())]}
     text = json.dumps(data, ensure_ascii=False, separators=(',', ':')).replace('</', '<\\/')
     page = (Path(__file__).parent / 'site.html').read_text(encoding='utf-8').replace('/*NXDB*/null', text)
