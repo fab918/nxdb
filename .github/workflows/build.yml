@@ -1,0 +1,32 @@
+name: Build NXDB
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+    tags: ['nxdb-r*']
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.14'
+      # The revision only grows: the number of commits on main.
+      - name: Build
+        run: python tools/nxdb_build.py build --revision "$(git rev-list --count HEAD)" --out dist
+      - name: Read back
+        run: python tools/nxdb_build.py dump dist/nxdb.bin.zst > /dev/null
+      # Releases only from a tag: the manifest is signed with the offline key's CI subkey (step to add with the key).
+      - name: Publish
+        if: startsWith(github.ref, 'refs/tags/nxdb-r')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "${GITHUB_REF_NAME}" dist/manifest.json dist/nxdb.bin.zst dist/payloads/*.zip --title "${GITHUB_REF_NAME}" --notes "NXDB ${GITHUB_REF_NAME}"

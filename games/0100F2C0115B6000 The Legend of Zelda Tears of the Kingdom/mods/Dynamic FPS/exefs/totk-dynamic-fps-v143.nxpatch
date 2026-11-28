@@ -1,0 +1,104 @@
+# The Legend of Zelda: Tears of the Kingdom [0100F2C0115B6000] 1.4.3 - Dynamic FPS
+# Runs the game at 30, 40 or 60 fps at the right speed: the world, cloth, fades, bounces, lightning and the Tenbez
+# launchers step by the measured frame time instead of a fixed 30 fps step.
+# NXEmu patch sets (nxemu-loader core/file_sys/patch_sets.h). The sets and sites are totk-pc-recomp's
+# recomp/patches-v143.txt (MIT, Copyright (c) 2026 Valiantsin Dzerakh), itself ported from MacNativeGames
+# games/totk/runtime/game_patches_v143.c (MIT, Copyright (c) 2026 MacNativeGames contributors). Only the sets that
+# read the frame step are kept: output, scene, shadow, cascade, aspect, fov and zstd need the port's own runtime.
+# The patch page holds the frame step NXEmu writes at every present: +0 the 30 Hz ratio (seconds * 30), +4 the
+# step in seconds, +12 1 while a video plays, +24 the whole 60 Hz ticks of the frame. The fps60 set lets the game run at 60 fps,
+# and at its own rate while a video plays; it is changed from upstream for that.
+
+@nsobid-277178B7DBA1B6D4949A84778D4ABC58B31B34F5
+@version 1.4.3
+
+# Frame rate: 30 (the game's own), 40 or 60. The sets below make the game step by the measured frame time, so it runs
+# at the rate NXEmu shows it at: the chosen rate instead of 60 Hz, only while every set of this file applied (this game
+# version). Live: the rate can change while the game runs. Videos still play at the game's own rate. No higher rate:
+# above 60 fps the climbing speed, the audio queue and the hit list of charged spear attacks need fixes of their own.
+param fps 60 30 40 60
+bind fps present_rate
+
+set fps60    TOTK_FPS60          1
+set realtime TOTK_REALTIME       1
+set cloth    TOTK_CLOTH_REALTIME 1
+set bounce   TOTK_HIGHFPS_FIX    1
+
+# 60 fps: the adaptive present-interval controller (main+0x2db174, 1.2.1 0x8f26c8) uses the minimum interval 1,
+# except while a video plays (patch page +12): the game shows one frame of its 30 fps movies per game frame, so a
+# pre-rendered cutscene plays at its speed only at the frame rate the game was made for. The game's minimum at +0 (2:
+# 30 fps) is replaced where it is loaded, so the rest of the controller runs as the game wrote it. The flags each cave
+# sets are set again by the next compare.
+site fps60 main 2db1d0 29402e88 @page:x8 b9400d08 7100011f 29402e88 1a9f1508   # ldp w8, w11, [x20]: w8 = video ? minimum : 1
+site fps60 main 2db22c b940468a @page:x11 b9400d6b 7100017f b940468b 1a8a116a   # ldr w10, [x20, #68]: the stored candidate only while a video plays, else the desired interval (w11 is free)
+site fps60 main 2db340 b9400288 @page:x8 b9400d08 7100011f b9400288 1a9f1508   # ldr w8, [x20]: w8 = video ? minimum : 1
+site fps60 main 2db34c 2a0a03f5 1a9fa555   # lower path: csinc w21, w10, wzr, ge (result never below 1)
+
+# Real-time step. The frame-step producer feeds both FrameRateMgr call sites with s8 = nominal interval * a 0.5/1.0
+# coefficient (sys+0x1da bit 0, fcsel above the site); the nominal interval comes from the patch page, the coefficient
+# and FrameRateMgr's own arithmetic stay. x8 is free: the ldxr after the site loads it. The global ratio after the
+# controller call (1.2.1 0x8f2394) reads the ratio from the page instead of 60 / interval * 0.5.
+site realtime main 3e5658 1e210808 @page:x8 bd400900 1e210808   # fmul s8, s0, s1: s0 = [page+8] first
+site realtime main 2daa54 bd425260 @page:x9   # ldr s0, [x19, #0x250] -> adrp x9, page
+site realtime main 2daa58 52a84e08 bd400120   # mov w8, #60.0 -> ldr s0, [x9] (global ratio)
+site realtime main 2daa6c 5e21d800 d503201f   # scvtf s0, s0 -> nop
+site realtime main 2daa70 1e201820 d503201f   # fdiv s0, s1, s0 -> nop
+site realtime main 2daa74 1e2c1001 d503201f   # fmov s1, #0.5 -> nop
+site realtime main 2daa78 1e210800 d503201f   # fmul s0, s0, s1 -> nop
+
+# Equipment-switch cooldown (issue #18, found by JieML1100): the player update (main+0x2b0368) steps the countdown at
+# player state +0x109c through the timer step (main+0x1b0834, value += ratio * rate) only while it is above FLT_EPSILON,
+# but the equipment gate (main+0x31cc7c) blocks weapon, shield and bow changes while it is above 0. Whole 30 Hz steps
+# reach exactly 0; a measured ratio leaves a rounding remainder, and one in (0, FLT_EPSILON] is never stepped again and
+# keeps equipment locked until a load. Stepping while above 0 takes the remainder below 0 like any other last step.
+site realtime main 2b036c 0f016681 0f000401   # movi v1.2s, #0x34, lsl #24 (FLT_EPSILON) -> movi v1.2s, #0
+
+# Hair and cloth: the actor animation update builds a second clock {seconds = factor / 30, ratio = factor} per
+# rendered frame. 1.4.3 inlines it in two actor paths, where the factor was just stored to the ratio slot: the
+# replacement stores measured ratio * factor there and computes measured seconds * factor. Two other callers share the
+# out-of-line update (main+0x2a0e40), whose s2 (seconds) and s3 (ratio) are scaled by the measured ratio; its third
+# caller already passes measured time and stays. x8 and s4 are free at all four sites.
+site cloth main 246eac 1e200940 @page:x8 bd400100 1e200940 bd0367e0 bd400500 1e200940   # fmul s0, s10, s0
+site cloth main 345904 1e210801 @page:x8 bd400101 1e210801 bd0117e1 bd400501 1e210801   # fmul s1, s0, s1
+site cloth main 24944c 94015e7d @page:x8 bd400104 1e240842 1e240863 94015e7d   # bl 0x2a0e40
+site cloth main 28bc98 9400546a @page:x8 bd400104 1e240842 1e240863 9400546a   # bl 0x2a0e40
+
+# Trampolines: the contact code scales the bounce vector by 0.1 when time object +0x28 (30 / (ratio * time scale)) is
+# over 100; compare +0x28 * +0x38 (30 / time scale) instead, the same value at 30 Hz and independent of the frame rate.
+# s1 is set again by the fmov two instructions on.
+site bounce main 562a64 bd402920 bd402920 bd403921 1e210800   # ldr s0, [x9, #0x28]; ldr s1, [x9, #0x38]; fmul s0, s0, s1
+
+# Fades: the distance/LOD mesh fades and the pre-actor fades add trunc(2.1 * ratio) to a counter each frame: 2 at
+# 30 fps, 60 a second. Measured ratios give 1 from 40 to 60 fps (40 a second at 40 fps) and 0 above about 63.5 fps,
+# where a fade stops (MacNativeGames game_patches_v143.c patch_fade_increment floors it at 1). Each site loads instead
+# the whole 60 Hz ticks of the frame (patch page +24, the fractions carried from frame to frame): 60 a second at any
+# frame rate, 1 and 2 in turn at 40 fps. The adrp register is one the next instruction writes (w10 at 0x0a7ac4:
+# ldrb w10; w11 at the pre-actor sites: add w11), or at 0x95dd24 a temporary the function no longer reads.
+set fade     TOTK_HIGHFPS_FIX    1
+site fade main 0a7ac4 1e380008 @page:x10 b9401948   # fcvtzs w8, s0 -> ldr w8, [page + 24]: mesh fade
+site fade main 95dd24 1e380008 @page:x10 b9401948   # the same, second mesh fade
+site fade main 6155e4 1e38000a @page:x11 b940196a   # fcvtzs w10, s0 -> ldr w10, [page + 24]: pre-actor fade
+site fade main 615660 1e38000a @page:x11 b940196a   # the same, second pre-actor fade path
+
+# Thunderstorm lightning (totk-pc-recomp issue #1287): while a thunderstorm runs, the world manager's lightning update
+# draws a random number each frame against three fixed chances: 0.013333 for a distant bolt, 0.01 to pick a near
+# strike and 0.01 for the flash of one, so storms struck twice as often at 60 fps as at 30. Each site multiplies the
+# chance it loads by the frame ratio, time object +0x38 ([[main+3ad27c8] + 0xc8], as the game's trampoline check loads it), at most 1:
+# the rates per second of 30 fps at any frame rate, the game's own chances at 30 fps and below. After each site x10
+# and two scratch registers (s3 and s4 at the first, where s2 is the chance; s2 and s3 at the others) are written, or a
+# call comes, before any read; the second chance lives in s9, which the prologue saves.
+set lightning TOTK_LIGHTNING_FIX 1
+site lightning main 62b1fc bd472d02 bd472d02 f001a52a f943e54a f940654a bd403943 1e2e1004 1e247863 1e230842   # ldr s2, [x8, #0x72c] (0.013333)
+site lightning main 62b3d8 bd4ccd09 bd4ccd09 f001a52a f943e54a f940654a bd403942 1e2e1003 1e237842 1e220929   # ldr s9, [x8, #0xccc] (0.01)
+site lightning main 62b51c bd4ccd01 bd4ccd01 f001a52a f943e54a f940654a bd403942 1e2e1003 1e237842 1e220821   # ldr s1, [x8, #0xccc] (0.01)
+
+# Tenbez Shrine launchers (totk-pc-recomp issue #1215): the two box shutters that throw the stone ball advance by Speed *
+# frame ratio each frame, and the shorter the frame the slower the ball leaves: its apex is 6.33 at 30 fps, 6.00 at 60,
+# and below about 6.1 it lands more and more often on the rim of the receiving launcher. 1.4.3 has a 60 fps value for
+# it (SpeedForOunce 1.01 with shouldUseOunceSpeed in the shrine's map) that the Switch build's node ignores. Where the
+# node QueryBlackboardGetF32FromActorForOunce loads the value (main+0x25e557c) and its input shouldUseOunceKey (+0x58)
+# is true, the value is multiplied by 1 + 0.065 * (1 - ratio)^2, ratio being time object +0x38 clamped to 0..1: 1.016
+# at 60 fps, exactly 1 at 30 fps and below (measured apex 6.25 at 45 fps, 6.33 at 60). Every other user of the node has
+# the input false. x9, x10 and s1-s4 are free: the function then only tail-calls the output setter with x0 and s0.
+set shutter  TOTK_SHUTTER_FIX    1
+site shutter main 25e55d0 bc605900 bc605900 f9402ea9 927ef529 39400129 1e230123 b000a76a f943e54a f940654a bd403941 1e2e1002 1e213841 2f00e404 1e246821 1e227821 1e210821 5283d709 72a7b0a9 1e270124 1e240821 1e230821 1f010000

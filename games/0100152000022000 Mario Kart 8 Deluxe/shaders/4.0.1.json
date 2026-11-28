@@ -1,0 +1,17 @@
+{
+    "version": "4.0.1",
+    "context": "cd9f6b2110f641f0ec1735065cba5336ca5b8556a74f97f3f4b9f930efa03671",
+    "kind": "base",
+    "description": "Base pack: the shaders of a short session plus the recipes predicted from the game's models (9007 graphics recipes, 2948 programs).",
+    "nxshader": {
+        "url": "https://github.com/fab918/nxdb/releases/download/shaders-1/0100152000022000-cd9f6b2110f6.nxshader",
+        "sha256": "602aa6daaf80e705b34575b088e553a57f5d74f57f69c0bfda3c33d43c618442",
+        "size": 103938
+    },
+    "recipes": {
+        "url": "https://github.com/fab918/nxdb/releases/download/shaders-1/0100152000022000-cd9f6b2110f6.nxr",
+        "sha256": "f400e16e47bfcd962b43bd525d229e4673aaae710e532983ea4ed55fa5fc10ac",
+        "size": 668504
+    },
+    "made_with": "NXEmu 391cdca630, nxshader_tool export + basepack"
+}
