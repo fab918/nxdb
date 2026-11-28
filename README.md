@@ -12,6 +12,7 @@ games/<TITLEID> <Game name>/
         exefs/<name>.nxpatch | .pchtxt | .ips
         cheats/<build id>.txt
     shaders/<game version>.json       a shader pack: links, hashes, the game version's context
+    external/<Mod name>.json          a mod hosted by its author (not copied here)
 ```
 
 Contributors write `mod.json` and the files. `mod.json` may name the parameters for the add-ons list:
@@ -21,12 +22,54 @@ Contributors write `mod.json` and the files. `mod.json` may name the parameters 
 Shader packs (`.nxshader`, `.nxr`) are not in git: the entry gives their URL, size and SHA-256. `context` is the
 game version's identity as NXEmu computes it; the emulator takes only the pack of the version it runs.
 
+## External mods
+
+A mod its author hosts (a translation, a graphics pack) is a link, never a copy. The emulator downloads the
+author's archive, checks its size and SHA-256, and installs the files under `root` as a mod, in one click.
+
+```json
+{
+    "name": "Mod name",
+    "kind": "translation",
+    "languages": ["fr"],
+    "url": "https://github.com/author/mod/releases/download/v1.0/mod.zip",
+    "format": "zip",
+    "sha256": "...",
+    "size": 12345,
+    "root": "Mod name",
+    "homepage": "https://github.com/author/mod",
+    "versions": ["1.0.0", "1.2.1"],
+    "author": "...",
+    "description": "...",
+    "permission": "how the author agreed to the link"
+}
+```
+
+- `name` is the file name. `kind` is `mod` (default), `patch`, `cheat` or `translation`; a translation names its
+  languages (two-letter codes), and the emulator puts the one for the interface language first.
+- `versions` are the game versions the author supports, shown next to the installed version (empty: not stated).
+- `root` is the folder in the archive that holds `exefs/`, `romfs/` or `cheats/` (empty: the archive root). Only
+  those three folders are installed. A title ID in `root` must be the game's.
+- `license` or `permission` is required: list only mods whose author allows it.
+- Only zip archives for now. The link pins one file: when the author publishes a new one, update `url`, `sha256`
+  and `size`. If the hash no longer matches, the emulator offers the homepage instead.
+
+```
+python tools/nxdb_build.py external [--write] [FILE...]
+```
+
+downloads each archive, checks size and hash, checks the paths, and reads the build ids of its patches
+(`builds`). `--write` stores them; without it they must match.
+
 ## Output
 
 ```
-python tools/nxdb_build.py build --revision N     dist/manifest.json, dist/nxdb.bin.zst, dist/payloads/<sha256>.zip
+python tools/nxdb_build.py build --revision N     dist/manifest.json, dist/nxdb.bin.zst, dist/payloads/<sha256>.zip, dist/site/
 python tools/nxdb_build.py dump dist/nxdb.bin.zst [TITLEID]
 ```
+
+`dist/site/index.html` is the site: one static page (`tools/site.html` with the database inlined) to browse NXDB and
+write a contribution as a GitHub issue.
 
 `nxdb.bin.zst` (format in `tools/nxdb_build.py`, ABI 1): a header, an index sorted by title id (16 bytes per game,
 binary search), a string table, then one record per game. A mod is a stored zip named by its SHA-256.

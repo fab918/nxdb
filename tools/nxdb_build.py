@@ -3,9 +3,11 @@
 
     nxdb_build.py build [--revision N] [--out dist]   games/ -> dist/nxdb.bin.zst, manifest.json, payloads/
     nxdb_build.py dump dist/nxdb.bin.zst [TITLEID]    reads the file back, as the emulator would
+    nxdb_build.py external [--write] [FILE...]       downloads external mods, checks them, derives their build ids
 
-Contributors write only mod.json and the mod's files, or a shader entry (shaders/<version>.json). Everything else
-(build ids, versions, parameters, kind, sizes, hashes) is derived here. Python 3.14+ (compression.zstd).
+Contributors write only mod.json and the mod's files, a shader entry (shaders/<version>.json) or an external mod
+entry (external/<name>.json). Everything else (build ids, versions, parameters, kind, sizes, hashes) is derived here.
+Python 3.14+ (compression.zstd).
 """
 import argparse
 import hashlib
@@ -15,6 +17,8 @@ import os
 import re
 import struct
 import sys
+import tempfile
+import urllib.request
 import zipfile
 from compression import zstd
 from pathlib import Path
@@ -23,11 +27,13 @@ MAGIC = b'NXDB'
 ABI = 1
 HEADER = struct.Struct('<4sHHIIIIII')  # magic, abi, reserved, revision, games, strings off/size, records off/size
 INDEX = struct.Struct('<QII')          # title id, record offset, record size (sorted by title id)
-KINDS = {'patch': 0, 'cheat': 1, 'mod': 2}
+KINDS = {'patch': 0, 'cheat': 1, 'mod': 2, 'translation': 3}
 NXPATCH_FORMAT = 1                     # the newest .nxpatch format this tool reads
 TITLE_DIR = re.compile(r'^([0-9A-F]{16}) (.+)$')
 HEX = re.compile(r'^[0-9a-fA-F]+$')
 BAD_NAME = re.compile(r'[<>:"/\\|?*]|[ .]$')
+LANGUAGE = re.compile(r'^[a-z]{2}$')        # NXEmu's interface language codes (en, fr, ja...)
+MAX_EXTERNAL = 2 << 30                     # bytes an external archive may have
 
 
 class Error(Exception):
@@ -134,7 +140,71 @@ def read_mod(folder):
         'name': meta['name'], 'description': meta.get('description', ''), 'license': meta.get('license') or '',
         'kind': 'mod' if 'mod' in kinds else 'patch' if 'patch' in kinds else 'cheat',
         'enabled_by_default': bool(meta.get('enabled_by_default', True)),
-        'builds': builds, 'params': params or [], 'payload': payload,
+        'builds': builds, 'params': params or [], 'payload': payload, 'labels': labels, 'author': meta.get('author', ''),
+        'folder': folder.name,
+    }
+
+
+def mod_builds(names):
+    """Build ids and versions a mod's files patch, from (path in the mod, reader) pairs: exefs/*.nxpatch, *.pchtxt,
+    *.ips and cheats/*.txt; and what it holds (patch, cheat, mod)."""
+    builds, kinds = set(), set()
+    for rel, read in names:
+        top = rel.split('/')[0].lower()
+        low = rel.lower()
+        if top == 'exefs' and low.endswith(('.nxpatch', '.pchtxt')):
+            build = version = None
+            for raw in read().decode('utf-8', 'replace').splitlines():
+                line = raw.split('#', 1)[0].strip()
+                if line.startswith('@nsobid-'):
+                    build = line[len('@nsobid-'):]
+                elif line.startswith('@version '):
+                    version = line.split()[1]
+            if build:
+                builds.add((build.upper(), version or ''))
+            kinds.add('patch')
+        elif top == 'exefs' and low.endswith('.ips'):
+            builds.add((Path(rel).stem.upper(), ''))
+            kinds.add('patch')
+        elif top == 'cheats' and low.endswith('.txt'):
+            builds.add((Path(rel).stem.upper(), ''))
+            kinds.add('cheat')
+        elif top == 'romfs':
+            kinds.add('mod')
+    return sorted(builds), kinds
+
+
+def read_external(path):
+    """An external mod: the author's archive, referenced and checked here, never copied into NXDB."""
+    entry = json.loads(path.read_text(encoding='utf-8'))
+    where = str(path)
+    check(entry.get('name') == path.stem and not BAD_NAME.search(path.stem), f'{where}: name must be the file name')
+    check(entry.get('license') or entry.get('permission'), f"{where}: needs the license or the author's permission")
+    for key in ('url', 'homepage'):
+        check(str(entry.get(key, '')).startswith('https://'), f'{where}: {key} must be an https URL')
+    check(len(entry.get('sha256', '')) == 64 and HEX.match(entry['sha256']), f'{where}: sha256 of the archive')
+    check(0 < int(entry.get('size', 0)) <= MAX_EXTERNAL, f'{where}: size of the archive')
+    check(entry.get('format', 'zip') == 'zip', f'{where}: only zip archives can be installed for now')
+    kind = entry.get('kind', 'mod')
+    check(kind in KINDS, f'{where}: kind is one of {", ".join(KINDS)}')
+    languages = entry.get('languages', [])
+    check(isinstance(languages, list) and all(isinstance(l, str) and LANGUAGE.match(l) for l in languages),
+          f'{where}: languages are interface language codes like "fr"')
+    check(kind != 'translation' or languages, f'{where}: a translation names its languages')
+    versions = entry.get('versions', [])
+    check(isinstance(versions, list) and all(isinstance(v, str) and v for v in versions),
+          f'{where}: versions lists the game versions the author supports (empty: not stated)')
+    builds = entry.get('builds', [])
+    check(isinstance(builds, list) and all(isinstance(b, list) and len(b) == 2 for b in builds),
+          f'{where}: builds is written by "nxdb_build.py external --write"')
+    root = entry.get('root', '').strip('/')
+    check('..' not in root.split('/'), f'{where}: root must stay inside the archive')
+    return {
+        'name': entry['name'], 'kind': kind, 'url': entry['url'], 'homepage': entry['homepage'],
+        'sha256': entry['sha256'].lower(), 'size': int(entry['size']), 'root': root,
+        'description': entry.get('description', ''), 'author': entry.get('author', ''),
+        'license': entry.get('license') or 'permission', 'languages': languages, 'versions': versions,
+        'builds': [(b, v) for b, v in builds],
     }
 
 
@@ -157,7 +227,9 @@ def read_games(root):
         meta = json.loads((folder / 'game.json').read_text(encoding='utf-8')) if (folder / 'game.json').exists() else {}
         mods = [read_mod(p) for p in sorted((folder / 'mods').iterdir())] if (folder / 'mods').is_dir() else []
         shaders = [read_shader(p) for p in sorted((folder / 'shaders').glob('*.json'))] if (folder / 'shaders').is_dir() else []
-        games.append({'title': int(m.group(1), 16), 'name': meta.get('name', m.group(2)), 'mods': mods, 'shaders': shaders})
+        external = [read_external(p) for p in sorted((folder / 'external').glob('*.json'))] if (folder / 'external').is_dir() else []
+        games.append({'title': int(m.group(1), 16), 'name': meta.get('name', m.group(2)), 'mods': mods, 'shaders': shaders,
+                      'external': external, 'folder': folder.name})
     return games
 
 
@@ -180,7 +252,7 @@ def encode(games, revision):
     strings, records, index = Strings(), bytearray(), []
     s = strings.ref
     for game in sorted(games, key=lambda g: g['title']):
-        r = bytearray(s(game['name']) + struct.pack('<BB', len(game['mods']), len(game['shaders'])))
+        r = bytearray(s(game['name']) + struct.pack('<BBB', len(game['mods']), len(game['shaders']), len(game['external'])))
         for mod in game['mods']:
             r += s(mod['name']) + struct.pack('<BB', KINDS[mod['kind']], int(mod['enabled_by_default']))
             r += sha256(mod['payload']) + struct.pack('<I', len(mod['payload'])) + s(mod['description']) + s(mod['license'])
@@ -197,6 +269,13 @@ def encode(games, revision):
             for key in ('nxshader', 'recipes'):
                 f = sh.get(key, {'url': '', 'sha256': '0' * 64, 'size': 0})
                 r += s(f['url']) + bytes.fromhex(f['sha256']) + struct.pack('<I', int(f['size']))
+        for ex in game['external']:
+            r += s(ex['name']) + struct.pack('<B', KINDS[ex['kind']]) + s(ex['url']) + bytes.fromhex(ex['sha256'])
+            r += struct.pack('<Q', ex['size']) + s(ex['root']) + s(ex['homepage']) + s(ex['description'])
+            r += s(ex['author']) + s(ex['license'])
+            for key in ('languages', 'versions'):
+                r += struct.pack('<B', len(ex[key])) + b''.join(s(v) for v in ex[key])
+            r += struct.pack('<B', len(ex['builds'])) + b''.join(build_id(b) + s(v) for b, v in ex['builds'])
         index.append((game['title'], len(records), len(r)))
         records += r
     index_bytes = b''.join(INDEX.pack(*e) for e in index)
@@ -249,8 +328,8 @@ class Reader:
             pos[0] += n
             return v
 
-        game = {'name': text(), 'mods': [], 'shaders': []}
-        mods, shaders = take('<BB')
+        game = {'name': text(), 'mods': [], 'shaders': [], 'external': []}
+        mods, shaders, external = take('<BBB')
         for _ in range(mods):
             mod = {'name': text()}
             kind, flags = take('<BB')
@@ -270,6 +349,16 @@ class Reader:
             for key in ('nxshader', 'recipes'):
                 sh[key] = {'url': text(), 'sha256': raw(32).hex(), 'size': take('<I')}
             game['shaders'].append(sh)
+        for _ in range(external):
+            ex = {'name': text()}
+            kind = take('<B')
+            ex['kind'] = [k for k, v in KINDS.items() if v == kind][0]
+            ex['url'], ex['sha256'], ex['size'] = text(), raw(32).hex(), take('<Q')
+            ex['root'], ex['homepage'], ex['description'], ex['author'], ex['license'] = (text() for _ in range(5))
+            ex['languages'] = [text() for _ in range(take('<B'))]
+            ex['versions'] = [text() for _ in range(take('<B'))]
+            ex['builds'] = [(raw(32).hex().upper(), text()) for _ in range(take('<B'))]
+            game['external'].append(ex)
         return game
 
 
@@ -297,8 +386,27 @@ def build(args):
         'payloads': 'payloads/{sha256}.zip',
     }
     (out / 'manifest.json').write_text(json.dumps(manifest, indent=2) + '\n', encoding='utf-8')
-    print(f'{len(games)} games, {sum(len(g["mods"]) for g in games)} mods, {sum(len(g["shaders"]) for g in games)} shader packs; '
+    write_site(games, args.revision, out / 'site')
+    print(f'{len(games)} games, {sum(len(g["mods"]) for g in games)} mods, {sum(len(g["external"]) for g in games)} external, '
+          f'{sum(len(g["shaders"]) for g in games)} shader packs; '
           f'core {len(core)} bytes, {len(packed)} compressed; {payloads} payloads')
+
+
+def write_site(games, revision, out):
+    """The browsing and contribution page: tools/site.html with the database inlined, one file, no server."""
+    data = {'repo': os.environ.get('GITHUB_REPOSITORY', 'fab918/nxdb'), 'revision': revision, 'games': [{
+        'title': f'{g["title"]:016X}', 'name': g['name'], 'folder': g['folder'],
+        'mods': [{k: m[k] for k in ('name', 'description', 'license', 'kind', 'enabled_by_default', 'labels', 'author',
+                                    'folder', 'params')} | {'builds': [list(b) for b in m['builds']]} for m in g['mods']],
+        'external': [{k: e[k] for k in ('name', 'kind', 'homepage', 'size', 'description', 'author', 'license',
+                                        'languages', 'versions')} | {'builds': [list(b) for b in e['builds']]}
+                     for e in g['external']],
+        'shaders': [{'version': sh['version'], 'size': sh['nxshader']['size']} for sh in g['shaders']],
+    } for g in sorted(games, key=lambda g: g['name'].lower())]}
+    text = json.dumps(data, ensure_ascii=False, separators=(',', ':')).replace('</', '<\\/')
+    page = (Path(__file__).parent / 'site.html').read_text(encoding='utf-8').replace('/*NXDB*/null', text)
+    out.mkdir(parents=True, exist_ok=True)
+    (out / 'index.html').write_text(page, encoding='utf-8', newline='\n')
 
 
 def dump(args):
@@ -307,6 +415,57 @@ def dump(args):
     print(f'revision {reader.revision}, {reader.count} games')
     for title in titles:
         print(f'{title:016X}', json.dumps(reader.find(title), indent=2, ensure_ascii=False))
+
+
+def external(args):
+    """Downloads each external archive, checks its size and hash, finds the mod in it and derives what it patches.
+    --write stores the derived build ids in the entry; without it they must already match (what CI checks)."""
+    root = Path(__file__).resolve().parent.parent
+    files = [Path(f) for f in args.files] or sorted(root.glob('games/*/external/*.json'))
+    failed = 0
+    for path in files:
+        try:
+            entry = read_external(path)
+            title = TITLE_DIR.match(path.parent.parent.name)
+            check(title, f'{path}: expected games/<TITLEID> <Name>/external/')
+            for part in entry['root'].split('/'):
+                check(not (len(part) == 16 and HEX.match(part)) or part.upper() == title.group(1),
+                      f'root names title {part}, the game is {title.group(1)}')
+            data, digest, size = tempfile.TemporaryFile(), hashlib.sha256(), 0
+            request = urllib.request.Request(entry['url'], headers={'User-Agent': 'nxdb-build'})
+            with urllib.request.urlopen(request, timeout=120) as response:
+                while chunk := response.read(1 << 20):
+                    size += len(chunk)
+                    check(size <= MAX_EXTERNAL, 'archive too large')
+                    digest.update(chunk)
+                    data.write(chunk)
+            check(size == entry['size'], f'size {size}, entry says {entry["size"]}')
+            check(digest.hexdigest() == entry['sha256'], f'sha256 {digest.hexdigest()}, entry says {entry["sha256"]}')
+            with data, zipfile.ZipFile(data) as z:
+                prefix = entry['root'] + '/' if entry['root'] else ''
+                names = [(n[len(prefix):], (lambda n=n: z.read(n))) for n in z.namelist()
+                         if n.startswith(prefix) and not n.endswith('/')]
+                check(names, f'nothing under {prefix or "the archive root"}')
+                for n, _ in names:
+                    check(not n.startswith('/') and '..' not in n.split('/'), f'unsafe path {n}')
+                builds, kinds = mod_builds(names)
+                ignored = sorted(n for n, _ in names if n.split('/')[0].lower() not in ('exefs', 'romfs', 'cheats'))
+            check(kinds, 'no exefs, romfs or cheats folder (set "root" to the mod folder in the archive)')
+            derived = [[b, v] for b, v in builds]
+            raw_entry = json.loads(path.read_text(encoding='utf-8'))
+            if args.write:
+                raw_entry['builds'] = derived
+                path.write_text(json.dumps(raw_entry, indent=4, ensure_ascii=False) + '\n', encoding='utf-8')
+            else:
+                check(raw_entry.get('builds', []) == derived, 'builds differ from the archive: run with --write')
+            print(f'ok {path.name}: {", ".join(sorted(kinds))}; builds: '
+                  f'{", ".join(v or b[:16] for b, v in builds) or "none (files only)"}'
+                  + (f'; not installed: {", ".join(ignored)}' if ignored else ''))
+        except (Error, OSError, zipfile.BadZipFile, ValueError) as e:
+            failed += 1
+            print(f'FAILED {path}: {e}')
+    if failed:
+        sys.exit(f'{failed} external mods failed')
 
 
 def main():
@@ -320,6 +479,10 @@ def main():
     d.add_argument('file')
     d.add_argument('title', nargs='?')
     d.set_defaults(run=dump)
+    e = sub.add_parser('external')
+    e.add_argument('--write', action='store_true')
+    e.add_argument('files', nargs='*')
+    e.set_defaults(run=external)
     args = parser.parse_args()
     try:
         args.run(args)

@@ -1,0 +1,312 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NXDB</title>
+<style>
+:root {
+  --bg: #f7f7f5; --card: #ffffff; --text: #1d1d1f; --muted: #6e6e73; --line: #e3e3e0;
+  --accent: #d6336c; --accent-soft: #fbe7ee; --ok: #2b8a3e; --ok-soft: #e6f4ea; --code: #f1f1ee;
+  --radius: 12px;
+  color-scheme: light dark;
+}
+@media (prefers-color-scheme: dark) {
+  :root { --bg: #141416; --card: #1d1d20; --text: #ececf0; --muted: #9a9aa2; --line: #2e2e33;
+          --accent: #f06595; --accent-soft: #3a1f2a; --ok: #69db7c; --ok-soft: #1f3324; --code: #232327; }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--text);
+       font: 15px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+a { color: var(--accent); text-decoration: none; }
+a:hover { text-decoration: underline; }
+header { max-width: 920px; margin: 0 auto; padding: 32px 20px 8px; display: flex; align-items: baseline; gap: 16px; flex-wrap: wrap; }
+header h1 { margin: 0; font-size: 26px; letter-spacing: -.02em; }
+header .sub { color: var(--muted); flex: 1; }
+nav { display: flex; gap: 4px; background: var(--card); border: 1px solid var(--line); border-radius: 999px; padding: 3px; }
+nav button { border: 0; background: none; color: var(--muted); padding: 6px 14px; border-radius: 999px; font: inherit; cursor: pointer; }
+nav button[aria-selected="true"] { background: var(--accent); color: #fff; }
+main { max-width: 920px; margin: 0 auto; padding: 12px 20px 60px; }
+.tools { display: flex; gap: 10px; flex-wrap: wrap; margin: 8px 0 18px; }
+input, select, textarea { font: inherit; color: var(--text); background: var(--card); border: 1px solid var(--line);
+                          border-radius: 8px; padding: 8px 10px; width: 100%; }
+input:focus, select:focus, textarea:focus { outline: 2px solid var(--accent-soft); border-color: var(--accent); }
+.tools input { flex: 1; min-width: 200px; }
+.chips { display: flex; gap: 6px; flex-wrap: wrap; }
+.chip { border: 1px solid var(--line); background: var(--card); color: var(--muted); border-radius: 999px;
+        padding: 5px 12px; font: inherit; font-size: 13px; cursor: pointer; }
+.chip[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); background: var(--accent-soft); }
+.game { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); margin-bottom: 10px; }
+.game summary { list-style: none; cursor: pointer; padding: 14px 18px; display: flex; gap: 12px; align-items: center; }
+.game summary::-webkit-details-marker { display: none; }
+.game summary .name { font-weight: 600; flex: 1; }
+.tid { font: 12px ui-monospace, "Cascadia Mono", Consolas, monospace; color: var(--muted); }
+.count { font-size: 12px; color: var(--muted); }
+.items { border-top: 1px solid var(--line); padding: 4px 18px 10px; }
+.item { padding: 12px 0; border-bottom: 1px solid var(--line); }
+.item:last-child { border-bottom: 0; }
+.item .head { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.item .title { font-weight: 600; }
+.item p { margin: 4px 0; color: var(--muted); }
+.tag { font-size: 11px; text-transform: uppercase; letter-spacing: .04em; padding: 2px 7px; border-radius: 5px;
+       background: var(--code); color: var(--muted); }
+.tag.kind { background: var(--accent-soft); color: var(--accent); }
+.tag.lang { background: var(--ok-soft); color: var(--ok); }
+.meta { font-size: 13px; color: var(--muted); display: flex; gap: 14px; flex-wrap: wrap; margin-top: 4px; }
+.versions span { font: 12px ui-monospace, Consolas, monospace; background: var(--code); padding: 1px 6px; border-radius: 4px; margin-right: 4px; }
+.empty { color: var(--muted); text-align: center; padding: 40px 0; }
+.panel { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 20px; margin-bottom: 16px; }
+.panel h2 { margin: 0 0 4px; font-size: 18px; }
+.panel > p { margin: 0 0 16px; color: var(--muted); }
+.grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px 16px; }
+.grid .wide { grid-column: 1 / -1; }
+label { display: block; font-size: 13px; font-weight: 600; margin-bottom: 4px; }
+label small { font-weight: 400; color: var(--muted); }
+pre { background: var(--code); border-radius: 8px; padding: 14px; overflow: auto; font: 12.5px/1.5 ui-monospace, Consolas, monospace; margin: 0; }
+.actions { display: flex; gap: 10px; margin: 14px 0 10px; flex-wrap: wrap; align-items: center; }
+.btn { border: 1px solid var(--line); background: var(--card); color: var(--text); border-radius: 8px; padding: 8px 14px;
+       font: inherit; cursor: pointer; }
+.btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+.hint { font-size: 13px; color: var(--muted); }
+.error { color: var(--accent); font-size: 13px; }
+footer { text-align: center; color: var(--muted); font-size: 13px; padding-bottom: 40px; }
+@media (max-width: 640px) { .grid { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>NXDB</h1>
+  <span class="sub">Mods, patches, cheats and shader packs for NXEmu</span>
+  <nav role="tablist">
+    <button role="tab" aria-selected="true" data-view="browse">Browse</button>
+    <button role="tab" aria-selected="false" data-view="contribute">Contribute</button>
+  </nav>
+</header>
+<main>
+  <section id="browse">
+    <div class="tools">
+      <input id="search" type="search" placeholder="Search a game, a mod or a title ID" autocomplete="off">
+      <div class="chips" id="filters"></div>
+    </div>
+    <div id="games"></div>
+  </section>
+
+  <section id="contribute" hidden>
+    <div class="panel">
+      <h2>What would you like to add?</h2>
+      <p>Fill the form: the page writes the entry and opens an issue with it. A maintainer checks it and adds it.</p>
+      <div class="chips" id="forms"></div>
+    </div>
+
+    <div class="panel form" data-form="external">
+      <h2>Link a mod hosted by its author</h2>
+      <p>A translation or a graphics pack published elsewhere. NXDB keeps only the link and the archive's hash: NXEmu
+         downloads the author's file and installs it in one click. Only zip archives for now.</p>
+      <div class="grid">
+        <div><label>Game title ID</label><input name="title" list="titles" placeholder="0100F2C0115B6000"></div>
+        <div><label>Game name <small>(new games only)</small></label><input name="game"></div>
+        <div><label>Mod name</label><input name="name" placeholder="Traduction française"></div>
+        <div><label>Kind</label><select name="kind"><option value="translation">Translation</option>
+          <option value="mod">Mod (romfs files)</option><option value="patch">Patch</option><option value="cheat">Cheats</option></select></div>
+        <div class="wide"><label>Archive URL <small>(a release file, https)</small></label><input name="url" placeholder="https://github.com/author/mod/releases/download/v1.0/mod.zip"></div>
+        <div class="wide"><label>Archive file <small>(optional: pick your copy and the page computes its size and SHA-256 locally)</small></label><input name="file" type="file" accept=".zip"></div>
+        <div><label>SHA-256</label><input name="sha256"></div>
+        <div><label>Size in bytes</label><input name="size" inputmode="numeric"></div>
+        <div><label>Folder in the archive <small>(the one holding romfs/ or exefs/)</small></label><input name="root" placeholder="atmosphere/contents/0100F2C0115B6000"></div>
+        <div><label>Languages <small>(translations: fr, de...)</small></label><input name="languages" placeholder="fr"></div>
+        <div><label>Game versions supported <small>(comma separated, empty if unknown)</small></label><input name="versions" placeholder="1.0.0, 1.2.1"></div>
+        <div><label>Author</label><input name="author"></div>
+        <div class="wide"><label>Homepage</label><input name="homepage" placeholder="https://github.com/author/mod"></div>
+        <div class="wide"><label>Description</label><input name="description"></div>
+        <div><label>License <small>(as stated by the author)</small></label><input name="license" placeholder="GPL-2.0"></div>
+        <div><label>Or the author's permission <small>(where they agreed)</small></label><input name="permission"></div>
+      </div>
+    </div>
+
+    <div class="panel form" data-form="report" hidden>
+      <h2>Report a problem</h2>
+      <p>A mod or shader pack that does not work, a wrong version, a dead link.</p>
+      <div class="grid">
+        <div><label>Game title ID</label><input name="title" list="titles"></div>
+        <div><label>Mod or pack</label><input name="item"></div>
+        <div><label>Game version</label><input name="version" placeholder="1.2.1"></div>
+        <div><label>NXEmu version</label><input name="nxemu"></div>
+        <div class="wide"><label>What happens</label><textarea name="text" rows="4"></textarea></div>
+      </div>
+    </div>
+
+    <div class="panel form" data-form="request" hidden>
+      <h2>Request a game or a mod</h2>
+      <p>A game that needs a fix, a shader pack, or a mod you would like to see listed.</p>
+      <div class="grid">
+        <div><label>Game title ID</label><input name="title" list="titles"></div>
+        <div><label>Game name</label><input name="game"></div>
+        <div class="wide"><label>Request</label><textarea name="text" rows="4"></textarea></div>
+      </div>
+    </div>
+
+    <div class="panel">
+      <h2>Issue</h2>
+      <p id="where"></p>
+      <pre id="output"></pre>
+      <div class="actions">
+        <button class="btn primary" id="open">Open the issue on GitHub</button>
+        <button class="btn" id="copy">Copy</button>
+        <span class="error" id="problems"></span>
+      </div>
+      <p class="hint">Writing the files yourself? See the <a id="readme">README</a>: add the JSON to the path above and run
+        <code>python tools/nxdb_build.py external --write</code>.</p>
+    </div>
+  </section>
+</main>
+<footer id="footer"></footer>
+<datalist id="titles"></datalist>
+
+<script>
+const DB = /*NXDB*/null;
+const $ = (s, e = document) => e.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
+const repo = 'https://github.com/' + DB.repo;
+const lang = (navigator.language || 'en').slice(0, 2);
+const KIND = {patch: 'Patch', cheat: 'Cheats', mod: 'Mod', translation: 'Translation', shader: 'Shader pack'};
+const size = n => n >= 1 << 30 ? (n / (1 << 30)).toFixed(1) + ' GB' : n >= 1 << 20 ? (n / (1 << 20)).toFixed(1) + ' MB' : Math.max(1, Math.round(n / 1024)) + ' KB';
+const label = l => typeof l === 'string' ? l : l?.[lang] || l?.en || Object.values(l || {})[0] || '';
+
+// --- Browse ---------------------------------------------------------------------------------------------------------
+let filter = 'all';
+const versionsOf = item => [...new Set([...(item.versions || []), ...item.builds.map(b => b[1]).filter(Boolean)])];
+function versionsHtml(v) {
+  return v.length ? `<span class="versions">Game ${v.length > 1 ? 'versions' : 'version'} ${v.map(x => `<span>${esc(x)}</span>`).join('')}</span>`
+                  : '<span>Game version not stated</span>';
+}
+function modHtml(game, m) {
+  const params = m.params.map(p => {
+    const l = m.labels?.[p.name];
+    return `${esc(label(l?.label) || p.name)}${l?.unit ? ' (' + esc(l.unit) + ')' : ''}: ${p.values.map(esc).join(' / ')}${p.live ? ' · live' : ''}`;
+  });
+  return `<div class="item"><div class="head"><span class="title">${esc(m.name)}</span><span class="tag kind">${KIND[m.kind]}</span>
+    ${m.enabled_by_default ? '' : '<span class="tag">off by default</span>'}</div>
+    ${m.description ? `<p>${esc(m.description)}</p>` : ''}
+    <div class="meta">${versionsHtml(versionsOf(m))}${params.map(p => `<span>${p}</span>`).join('')}
+    ${m.license ? `<span>${esc(m.license)}</span>` : ''}${m.author ? `<span>by ${esc(m.author)}</span>` : ''}
+    <a href="${repo}/tree/main/games/${encodeURIComponent(game.folder)}/mods/${encodeURIComponent(m.folder)}">Files</a></div></div>`;
+}
+function externalHtml(e) {
+  return `<div class="item"><div class="head"><span class="title">${esc(e.name)}</span><span class="tag kind">${KIND[e.kind]}</span>
+    ${e.languages.map(l => `<span class="tag lang">${esc(l)}</span>`).join('')}<span class="tag">hosted by the author</span></div>
+    ${e.description ? `<p>${esc(e.description)}</p>` : ''}
+    <div class="meta">${versionsHtml(versionsOf(e))}<span>${size(e.size)}</span>
+    ${e.author ? `<span>by ${esc(e.author)}</span>` : ''}<span>${e.license === 'permission' ? 'With the author\'s permission' : esc(e.license)}</span><a href="${esc(e.homepage)}">Homepage</a></div></div>`;
+}
+function shaderHtml(s) {
+  return `<div class="item"><div class="head"><span class="title">Shader pack</span><span class="tag kind">${KIND.shader}</span></div>
+    <div class="meta">${versionsHtml([s.version])}<span>${size(s.size)}</span><span>Downloaded by NXEmu for this game version</span></div></div>`;
+}
+function entries(g) {
+  return [...g.mods.map(m => [m.kind, m.name, modHtml(g, m)]), ...g.external.map(e => [e.kind, e.name, externalHtml(e)]),
+          ...g.shaders.map(s => ['shader', 'shader ' + s.version, shaderHtml(s)])];
+}
+function renderGames() {
+  const q = $('#search').value.trim().toLowerCase();
+  const html = DB.games.map(g => {
+    const gameHit = !q || g.name.toLowerCase().includes(q) || g.title.toLowerCase().includes(q);
+    const shown = entries(g).filter(([kind, name]) => (filter === 'all' || kind === filter) && (gameHit || name.toLowerCase().includes(q)));
+    if (!shown.length) return '';
+    return `<details class="game" ${q || DB.games.length < 4 ? 'open' : ''}><summary><span class="name">${esc(g.name)}</span>
+      <span class="tid">${g.title}</span><span class="count">${shown.length}</span></summary>
+      <div class="items">${shown.map(e => e[2]).join('')}</div></details>`;
+  }).join('');
+  $('#games').innerHTML = html || '<p class="empty">Nothing found. <a href="#" data-goto="request">Request it</a>.</p>';
+}
+const FILTERS = [['all', 'All'], ['patch', 'Patches'], ['cheat', 'Cheats'], ['mod', 'Mods'], ['translation', 'Translations'], ['shader', 'Shader packs']];
+$('#filters').innerHTML = FILTERS.map(([k, t]) => `<button class="chip" data-filter="${k}" aria-pressed="${k === 'all'}">${t}</button>`).join('');
+$('#filters').onclick = e => {
+  const k = e.target.dataset.filter; if (!k) return;
+  filter = k; $('#filters').querySelectorAll('.chip').forEach(c => c.setAttribute('aria-pressed', c.dataset.filter === k)); renderGames();
+};
+$('#search').oninput = renderGames;
+$('#titles').innerHTML = DB.games.map(g => `<option value="${g.title}">${esc(g.name)}</option>`).join('');
+$('#footer').innerHTML = `${DB.games.length} games · revision ${DB.revision} · <a href="${repo}">${esc(DB.repo)}</a>`;
+
+// --- Contribute -----------------------------------------------------------------------------------------------------
+const FORMS = [['external', 'Link an author\'s mod'], ['report', 'Report a problem'], ['request', 'Request a game or mod']];
+let form = 'external';
+$('#forms').innerHTML = FORMS.map(([k, t]) => `<button class="chip" data-form="${k}" aria-pressed="${k === form}">${t}</button>`).join('');
+$('#forms').onclick = e => { if (e.target.dataset.form) showForm(e.target.dataset.form); };
+function showForm(k) {
+  form = k;
+  document.querySelectorAll('#forms .chip').forEach(c => c.setAttribute('aria-pressed', c.dataset.form === k));
+  document.querySelectorAll('.form').forEach(f => f.hidden = f.dataset.form !== k);
+  update();
+}
+const values = () => Object.fromEntries([...document.querySelectorAll(`.form[data-form="${form}"] [name]`)]
+  .filter(i => i.type !== 'file').map(i => [i.name, i.value.trim()]));
+const list = s => s.split(',').map(x => x.trim()).filter(Boolean);
+const gameName = v => DB.games.find(g => g.title === v.title.toUpperCase())?.name || v.game || 'Game name';
+let issue = {title: '', body: ''};
+
+function update() {
+  const v = values(), problems = [];
+  const title = v.title.toUpperCase();
+  if (!/^[0-9A-F]{16}$/.test(title)) problems.push('title ID: 16 hex digits');
+  if (form === 'external') {
+    const entry = {name: v.name, kind: v.kind};
+    if (v.languages) entry.languages = list(v.languages);
+    Object.assign(entry, {url: v.url, format: 'zip', sha256: v.sha256.toLowerCase(), size: Number(v.size) || 0, root: v.root.replace(/^\/+|\/+$/g, ''),
+                          homepage: v.homepage, versions: list(v.versions)});
+    if (v.author) entry.author = v.author;
+    if (v.description) entry.description = v.description;
+    if (v.license) entry.license = v.license; else if (v.permission) entry.permission = v.permission;
+    if (!v.name || /[<>:"/\\|?*]|[ .]$/.test(v.name)) problems.push('mod name');
+    if (!v.url.startsWith('https://')) problems.push('archive URL (https)');
+    if (!/^[0-9a-fA-F]{64}$/.test(v.sha256)) problems.push('SHA-256');
+    if (!entry.size) problems.push('size');
+    if (!v.homepage.startsWith('https://')) problems.push('homepage (https)');
+    if (!v.license && !v.permission) problems.push('license or permission');
+    if (v.kind === 'translation' && !entry.languages?.every(l => /^[a-z]{2}$/.test(l))) problems.push('languages (fr, de...)');
+    const path = `games/${title} ${gameName(v)}/external/${v.name || 'Mod name'}.json`;
+    $('#where').innerHTML = `File: <code>${esc(path)}</code>`;
+    const json = JSON.stringify(entry, null, 4);
+    issue = {title: `[external] ${gameName(v)}: ${v.name}`,
+             body: `New external mod.\n\nPath: \`${path}\`\n\n\`\`\`json\n${json}\n\`\`\`\n`};
+  } else if (form === 'report') {
+    if (!v.text) problems.push('what happens');
+    $('#where').textContent = 'Where it fails and how to see it.';
+    issue = {title: `[report] ${gameName(v)}: ${v.item || 'problem'}`,
+             body: `Game: ${gameName(v)} (${title})\nItem: ${v.item}\nGame version: ${v.version}\nNXEmu: ${v.nxemu}\n\n${v.text}\n`};
+  } else {
+    if (!v.text) problems.push('request');
+    $('#where').textContent = 'What you would like to see in NXDB.';
+    issue = {title: `[request] ${gameName(v)}`, body: `Game: ${gameName(v)} (${title})\n\n${v.text}\n`};
+  }
+  $('#output').textContent = `${issue.title}\n\n${issue.body}`;
+  $('#problems').textContent = problems.length ? 'Missing or wrong: ' + problems.join(', ') : '';
+  $('#open').disabled = problems.length > 0;
+}
+document.querySelectorAll('.form [name]').forEach(i => i.addEventListener('input', update));
+document.querySelector('.form [name="file"]').addEventListener('change', async e => {
+  const f = e.target.files[0]; if (!f) return;
+  const box = document.querySelector('.form [name="sha256"]');
+  box.value = 'computing...';
+  const digest = await crypto.subtle.digest('SHA-256', await f.arrayBuffer());
+  box.value = [...new Uint8Array(digest)].map(b => b.toString(16).padStart(2, '0')).join('');
+  document.querySelector('.form [name="size"]').value = f.size;
+  update();
+});
+$('#open').onclick = () => window.open(`${repo}/issues/new?title=${encodeURIComponent(issue.title)}&body=${encodeURIComponent(issue.body)}`, '_blank');
+$('#copy').onclick = async () => { await navigator.clipboard.writeText(issue.body); $('#copy').textContent = 'Copied'; setTimeout(() => $('#copy').textContent = 'Copy', 1500); };
+$('#readme').href = repo + '#external-mods';
+
+// --- Views ----------------------------------------------------------------------------------------------------------
+function show(view) {
+  document.querySelectorAll('nav button').forEach(b => b.setAttribute('aria-selected', b.dataset.view === view));
+  $('#browse').hidden = view !== 'browse'; $('#contribute').hidden = view !== 'contribute';
+}
+document.querySelector('nav').onclick = e => { if (e.target.dataset.view) { show(e.target.dataset.view); location.hash = e.target.dataset.view; } };
+document.addEventListener('click', e => { const k = e.target.dataset?.goto; if (k) { e.preventDefault(); show('contribute'); showForm(k); } });
+show(location.hash === '#contribute' ? 'contribute' : 'browse');
+renderGames();
+update();
+</script>
+</body>
+</html>
