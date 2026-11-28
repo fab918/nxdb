@@ -206,7 +206,8 @@ function externalHtml(e) {
 }
 function shaderHtml(s) {
   return `<div class="item"><div class="head"><span class="title">Shader pack</span><span class="tag kind">${KIND.shader}</span></div>
-    <div class="meta">${versionsHtml(s.versions)}<span>${size(s.size)}</span><span>Downloaded by NXEmu: the pack of the installed version, or the nearest one</span></div></div>`;
+    <div class="meta">${versionsHtml(s.versions)}<span>${size(s.size)}</span><span>Downloaded by NXEmu: the pack of the installed version, or the nearest one</span>
+    <a href="${esc(s.url)}">Download</a>${s.recipes ? `<a href="${esc(s.recipes)}">Recipes</a>` : ''}</div></div>`;
 }
 function entries(g) {
   return [...g.mods.map(m => [m.kind, m.name, modHtml(g, m)]), ...g.external.map(e => [e.kind, e.name, externalHtml(e)]),

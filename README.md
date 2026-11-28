@@ -11,7 +11,8 @@ games/<TITLEID> <Game name>/
         mod.json, LICENSE
         exefs/<name>.nxpatch | .pchtxt | .ips
         cheats/<build id>.txt
-    shaders/<game version>.json       a shader pack: links, hashes, the game version's context, the versions it covers
+    shaders/<game version>.json       a shader pack: the game version's context, the versions it covers
+    shaders/<game version>.nxshader   the pack itself (and .nxr, its recipes), uploaded by CI
     external/<Mod name>.json          a mod hosted by its author (not copied here)
 ```
 
@@ -19,7 +20,10 @@ Contributors write `mod.json` (with `author` and `license`, shown by the site an
 `"parameters": {"fps": {"label": {"en": "Frame rate", "fr": "Images par seconde"}, "unit": "fps"}}`. `tools/nxdb_build.py` derives the rest: build ids and versions
 (`@nsobid-`, `@version`), parameters (`param`, live or not), the kind (patch, cheat, mod), sizes and SHA-256.
 
-Shader packs (`.nxshader`, `.nxr`) are not in git: the entry gives their URL, size and SHA-256. `context` is the
+Shader packs: put `<version>.nxshader` (and `<version>.nxr`) next to `shaders/<version>.json`. On main, CI uploads
+them to the release `packs` under a name made of their hash and writes that link, size and SHA-256 into the
+database: adding or changing a pack is a commit, nothing else. An entry may instead give `url`, `sha256` and `size`
+for a pack hosted elsewhere. `context` is the
 game version's identity as NXEmu computes it. A pack can cover several versions (`"versions": ["4.0.0", "4.0.1"]`):
 NXEmu takes the pack covering the installed version, or else the pack of the nearest version, which still helps.
 

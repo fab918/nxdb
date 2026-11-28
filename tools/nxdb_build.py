@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Compiles the NXDB source tree into what NXEmu downloads.
 
-    nxdb_build.py build [--revision N] [--out dist]   games/ -> dist/nxdb.bin.zst, manifest.json, payloads/
+    nxdb_build.py build [--revision N] [--out dist]   games/ -> dist/nxdb.bin.zst, manifest.json, payloads/, packs/
     nxdb_build.py dump dist/nxdb.bin.zst [TITLEID]    reads the file back, as the emulator would
     nxdb_build.py external [--write] [FILE...]       downloads external mods, checks them, derives their build ids
 
@@ -211,11 +211,31 @@ def read_external(path):
     }
 
 
-def read_shader(path):
+PACK_FILES = {'nxshader': '.nxshader', 'recipes': '.nxr'}
+PACK_RELEASE = 'packs'                 # the release CI keeps the shader pack files in
+
+
+def read_shader(path, title):
+    """A shader entry. Its files sit next to it (<version>.nxshader, <version>.nxr): CI uploads them to the release
+    "packs" under a name made of their hash, and the entry gets that link, its size and SHA-256. An entry may instead
+    give a url, sha256 and size for a pack hosted elsewhere."""
     entry = json.loads(path.read_text(encoding='utf-8'))
     check(len(entry.get('context', '')) == 64 and HEX.match(entry['context']), f'{path}: context must be 64 hex digits')
-    for key in ('nxshader', 'recipes'):
+    repo = os.environ.get('GITHUB_REPOSITORY', 'fab918/nxdb')
+    entry['files'] = {}
+    for key, ext in PACK_FILES.items():
+        local = path.with_suffix(ext)
+        if local.exists():
+            check(key not in entry, f'{path}: {key} is next to the entry, the build writes its link')
+            data = local.read_bytes()
+            check(data, f'{local}: empty')
+            digest = sha256(data).hex()
+            name = f'{title:016X}-{digest[:16]}{ext}'
+            entry[key] = {'url': f'https://github.com/{repo}/releases/download/{PACK_RELEASE}/{name}',
+                          'sha256': digest, 'size': len(data)}
+            entry['files'][name] = local
         if key in entry or key == 'nxshader':
+            check(key in entry, f'{path}: no {local.name} next to the entry and no nxshader link')
             f = entry[key]
             check(f['url'].startswith('https://'), f'{path}: {key} url must be https')
             check(len(f['sha256']) == 64 and HEX.match(f['sha256']) and int(f['size']) > 0, f'{path}: {key} hash or size')
@@ -234,7 +254,7 @@ def read_games(root):
         check(m, f'{folder.name}: expected "<TITLEID> <Name>"')
         meta = json.loads((folder / 'game.json').read_text(encoding='utf-8')) if (folder / 'game.json').exists() else {}
         mods = [read_mod(p) for p in sorted((folder / 'mods').iterdir())] if (folder / 'mods').is_dir() else []
-        shaders = [read_shader(p) for p in sorted((folder / 'shaders').glob('*.json'))] if (folder / 'shaders').is_dir() else []
+        shaders = [read_shader(p, int(m.group(1), 16)) for p in sorted((folder / 'shaders').glob('*.json'))] if (folder / 'shaders').is_dir() else []
         external = [read_external(p) for p in sorted((folder / 'external').glob('*.json'))] if (folder / 'external').is_dir() else []
         games.append({'title': int(m.group(1), 16), 'name': meta.get('name', m.group(2)), 'mods': mods, 'shaders': shaders,
                       'external': external, 'folder': folder.name})
@@ -378,6 +398,7 @@ def build(args):
     games = read_games(root)
     out = Path(args.out)
     (out / 'payloads').mkdir(parents=True, exist_ok=True)
+    (out / 'packs').mkdir(parents=True, exist_ok=True)
     core = encode(games, args.revision)
     Reader(core)  # the file reads back
     packed = zstd.compress(core, level=19)
@@ -389,6 +410,12 @@ def build(args):
             if not name.exists():
                 name.write_bytes(mod['payload'])
                 payloads += 1
+    packs = 0
+    for game in games:
+        for sh in game['shaders']:
+            for name, local in sh['files'].items():
+                (out / 'packs' / name).write_bytes(local.read_bytes())
+                packs += 1
     manifest = {
         'nxdb': ABI, 'revision': args.revision,
         'core': {'file': 'nxdb.bin.zst', 'sha256': sha256(packed).hex(), 'size': len(packed), 'raw_size': len(core)},
@@ -398,7 +425,7 @@ def build(args):
     write_site(games, args.revision, out / 'site')
     print(f'{len(games)} games, {sum(len(g["mods"]) for g in games)} mods, {sum(len(g["external"]) for g in games)} external, '
           f'{sum(len(g["shaders"]) for g in games)} shader packs; '
-          f'core {len(core)} bytes, {len(packed)} compressed; {payloads} payloads')
+          f'core {len(core)} bytes, {len(packed)} compressed; {payloads} payloads, {packs} pack files')
 
 
 def write_site(games, revision, out):
@@ -410,7 +437,8 @@ def write_site(games, revision, out):
         'external': [{k: e[k] for k in ('name', 'kind', 'homepage', 'size', 'description', 'author', 'license',
                                         'languages', 'versions')} | {'builds': [list(b) for b in e['builds']]}
                      for e in g['external']],
-        'shaders': [{'versions': sh['versions'], 'size': sh['nxshader']['size']} for sh in g['shaders']],
+        'shaders': [{'versions': sh['versions'], 'size': sh['nxshader']['size'], 'url': sh['nxshader']['url'],
+                     'recipes': sh.get('recipes', {}).get('url', '')} for sh in g['shaders']],
     } for g in sorted(games, key=lambda g: g['name'].lower())]}
     text = json.dumps(data, ensure_ascii=False, separators=(',', ':')).replace('</', '<\\/')
     page = (Path(__file__).parent / 'site.html').read_text(encoding='utf-8').replace('/*NXDB*/null', text)

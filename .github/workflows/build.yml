@@ -46,6 +46,22 @@ jobs:
             mkdir -p dist/site/db
             cp -r dist/manifest.json dist/manifest.json.sig dist/nxdb.bin.zst dist/payloads dist/site/db/
           fi
+      # Shader pack files live in git next to their entry; NXEmu downloads them from the release "packs". Their
+      # names hold their hash, so a new or changed pack is a new file and the old ones stay for older databases.
+      # Uploaded before the site, so the database never links a file that is not there yet.
+      - name: Shader packs
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          shopt -s nullglob
+          files=(dist/packs/*)
+          if [ ${#files[@]} -eq 0 ]; then exit 0; fi
+          gh release view packs > /dev/null 2>&1 || gh release create packs --title "Shader packs" --latest=false --notes "Shader pack files for NXEmu, uploaded by CI from games/*/shaders. NXEmu downloads them through the database."
+          have=$(gh release view packs --json assets --jq '.assets[].name')
+          for f in "${files[@]}"; do
+            grep -qxF "$(basename "$f")" <<< "$have" || gh release upload packs "$f"
+          done
       - name: Site
         uses: actions/upload-pages-artifact@v4
         with:
