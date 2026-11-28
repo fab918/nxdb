@@ -33,9 +33,8 @@ jobs:
           git cat-file -e "$base^{commit}" 2>/dev/null || base=$(git rev-list --max-parents=0 HEAD)
           git diff --name-only --diff-filter=AM -z "$base" HEAD -- 'games/*/external/*.json' | xargs -0 -r python tools/nxdb_build.py external
       - name: Site
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-pages-artifact@v4
         with:
-          name: site
           path: dist/site
       # Releases only from a tag: the manifest is signed with the offline key's CI subkey (step to add with the key).
       - name: Publish
@@ -43,3 +42,21 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: gh release create "${GITHUB_REF_NAME}" dist/manifest.json dist/nxdb.bin.zst dist/payloads/*.zip --title "${GITHUB_REF_NAME}" --notes "NXDB ${GITHUB_REF_NAME}"
+
+  # The site follows main: https://fab918.github.io/nxdb/
+  pages:
+    needs: build
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    concurrency:
+      group: pages
+      cancel-in-progress: false
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/deploy-pages@v4
+        id: deploy
