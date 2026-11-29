@@ -1,0 +1,7 @@
+{
+    "version": "4.0.1",
+    "context": "cd9f6b2110f641f0ec1735065cba5336ca5b8556a74f97f3f4b9f930efa03671",
+    "kind": "full",
+    "description": "Complete pack: the shaders of a full game (13440 graphics recipes, 16 compute, 6944 programs), all drawn in play.",
+    "made_with": "NXEmu 4904dc1e95 import of the NXShader 2 pack, nxshader_tool export (NXShader 1)"
+}

@@ -1,0 +1,92 @@
+name: Build NXDB
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+    tags: ['nxdb-r*']
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.14'
+      # The revision only grows: the run number, which a rewritten history does not lower.
+      - name: Build
+        run: python tools/nxdb_build.py build --revision "${{ github.run_number }}" --out dist
+      - name: Read back
+        run: python tools/nxdb_build.py dump dist/nxdb.bin.zst > /dev/null
+      # External archives changed by this push or pull request: downloaded and checked against their entry.
+      - name: Check external mods
+        env:
+          BEFORE: ${{ github.event.before }}
+        run: |
+          if [ -n "$GITHUB_BASE_REF" ]; then base=$(git merge-base HEAD "origin/$GITHUB_BASE_REF"); else base=$BEFORE; fi
+          git cat-file -e "$base^{commit}" 2>/dev/null || base=$(git rev-list --max-parents=0 HEAD)
+          git diff --name-only --diff-filter=AM -z "$base" HEAD -- 'games/*/external/*.json' | xargs -0 -r python tools/nxdb_build.py external
+      # NXEmu refuses a manifest without a valid signature. The key is a repository secret, so pull requests are
+      # built unsigned and only main publishes a database.
+      - name: Sign
+        env:
+          NXDB_SIGNING_KEY: ${{ secrets.NXDB_SIGNING_KEY }}
+        run: |
+          if [ -n "$NXDB_SIGNING_KEY" ]; then python tools/nxdb_sign.py sign dist/manifest.json; else echo "no signing key: unsigned build"; fi
+      # The site serves the database too: NXEmu reads https://fab918.github.io/nxdb/db/manifest.json
+      - name: Database for the site
+        run: |
+          if [ -f dist/manifest.json.sig ]; then
+            mkdir -p dist/site/db
+            cp -r dist/manifest.json dist/manifest.json.sig dist/nxdb.bin.zst dist/payloads dist/site/db/
+          fi
+      # Shader pack files live in git next to their entry; NXEmu downloads them from the release "packs". Their
+      # names hold their hash, so a new or changed pack is a new file and the old ones stay for older databases.
+      # Uploaded before the site, so the database never links a file that is not there yet.
+      - name: Shader packs
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          shopt -s nullglob
+          files=(dist/packs/*)
+          if [ ${#files[@]} -eq 0 ]; then exit 0; fi
+          gh release view packs > /dev/null 2>&1 || gh release create packs --title "Shader packs" --latest=false --notes "Shader pack files for NXEmu, uploaded by CI from games/*/shaders. NXEmu downloads them through the database."
+          have=$(gh release view packs --json assets --jq '.assets[].name')
+          for f in "${files[@]}"; do
+            grep -qxF "$(basename "$f")" <<< "$have" || gh release upload packs "$f"
+          done
+      - name: Site
+        uses: actions/upload-pages-artifact@v4
+        with:
+          path: dist/site
+      # Releases only from a tag: the manifest is signed with the offline key's CI subkey (step to add with the key).
+      - name: Publish
+        if: startsWith(github.ref, 'refs/tags/nxdb-r')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "${GITHUB_REF_NAME}" dist/manifest.json dist/manifest.json.sig dist/nxdb.bin.zst dist/payloads/*.zip --title "${GITHUB_REF_NAME}" --notes "NXDB ${GITHUB_REF_NAME}"
+
+  # The site follows main: https://fab918.github.io/nxdb/
+  pages:
+    needs: build
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    concurrency:
+      group: pages
+      cancel-in-progress: false
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/deploy-pages@v4
+        id: deploy

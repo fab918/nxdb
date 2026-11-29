@@ -1,0 +1,18 @@
+{
+    "name": "Traduction française",
+    "kind": "translation",
+    "languages": [
+        "fr"
+    ],
+    "url": "https://github.com/THZoria/deltarune_fr_switch/releases/download/4.5/Mod.FR.Deltarune.Switch.Atmosphere.RC4.5.zip",
+    "format": "zip",
+    "sha256": "9cf97aaa31bc9997fefb1f3f4f744300b5a4f3144018c152b50044a28653651e",
+    "size": 494742229,
+    "root": "atmosphere/contents/0100A0D022A68000",
+    "homepage": "https://github.com/THZoria/deltarune_fr_switch",
+    "versions": [],
+    "author": "THZoria, Deltarune FR",
+    "description": "Patch FR RC4.5 (chapitres 1 à 4), basé sur le patch PC de Deltarune FR.",
+    "license": "GPL-2.0",
+    "builds": []
+}

@@ -1,0 +1,34 @@
+{
+    "name": "UltraCam",
+    "kind": "mod",
+    "languages": [],
+    "files": [
+        {
+            "path": "exefs/main.npdm",
+            "url": "https://raw.githubusercontent.com/MaxLastBreath/nx-optimizer/9781528441844c3cbd1b36de7fb492898ca59682/src/PatchInfo/Tears%20Of%20The%20Kingdom/UltraCam/exefs/main.npdm",
+            "sha256": "d593a80e5e53f8603afab0655af31bac0aa37ebf8ab8e205017e38b581d9a006",
+            "size": 1580
+        },
+        {
+            "path": "exefs/subsdk3",
+            "url": "https://raw.githubusercontent.com/MaxLastBreath/nx-optimizer/9781528441844c3cbd1b36de7fb492898ca59682/src/PatchInfo/Tears%20Of%20The%20Kingdom/UltraCam/exefs/subsdk3",
+            "sha256": "3273a1f6cf5af36a5135da74ced66e292e4655174807e883ab4408b73a636fb9",
+            "size": 1251511
+        }
+    ],
+    "homepage": "https://github.com/MaxLastBreath/nx-optimizer",
+    "versions": [
+        "1.1.0",
+        "1.1.1",
+        "1.1.2",
+        "1.2.0",
+        "1.2.1",
+        "1.4.0",
+        "1.4.1",
+        "1.4.2"
+    ],
+    "author": "MaxLastBreath",
+    "description": "UltraCam 3.0: high fps, free camera, graphics options. In game: ZL + ZR + left stick press (or F12) opens its menu; settings are kept on the SD card.",
+    "license": "CC-BY-NC-2.0",
+    "builds": []
+}

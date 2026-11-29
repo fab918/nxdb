@@ -1,0 +1,4 @@
+*.nxshader binary
+*.nxr binary
+exefs/subsdk* binary
+*.npdm binary
