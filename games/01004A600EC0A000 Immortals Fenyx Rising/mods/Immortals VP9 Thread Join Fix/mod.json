@@ -1,0 +1,19 @@
+{
+    "name": "Immortals VP9 Thread Join Fix",
+    "description": "Stops VP9 video freezes: the game joins the decoder thread before it copies and destroys it.",
+    "category": "fix",
+    "game_versions": [
+        "1.0.0",
+        "1.3.4"
+    ],
+    "enabled_by_default": true,
+    "license": "MIT",
+    "author": "fab918",
+    "credits": [
+        {
+            "name": "fab918",
+            "work": "the VP9 thread join order fix for 1.0.0 and 1.3.4",
+            "license": "MIT"
+        }
+    ]
+}

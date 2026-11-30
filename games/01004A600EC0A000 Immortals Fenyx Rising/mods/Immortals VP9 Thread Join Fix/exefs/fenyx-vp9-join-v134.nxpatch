@@ -1,0 +1,17 @@
+# Immortals Fenyx Rising [01004A600EC0A000] 1.3.4 - VP9 Thread Join Fix
+# NXEmu patch sets (nxemu-loader core/file_sys/patch_sets.h).
+# When a VP9 video ends, the game copies its decoder thread object, joins the copy and destroys it, and the video
+# can freeze. The game now joins the thread itself first, then copies and destroys (same words as the IPS fix).
+
+@nsobid-70F3F6751D73C644BCE904CCB414E35B
+@version 1.3.4
+@keeps_shaders
+
+set join - 1
+
+site join main 4b4244 91026101 91026100
+site join main 4b4248 52803902 955c666e
+site join main 4b424c 910023e0 f9400268
+site join main 4b4250 955c64f0 91026101
+site join main 4b4258 955c666a 52803902
+site join main 4b425c 910023e0 955c64ed

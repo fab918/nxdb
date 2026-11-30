@@ -1,0 +1,14 @@
+# Immortals Fenyx Rising [01004A600EC0A000] 1.3.4 - Async Read Cancellation Lock Fix
+# NXEmu patch sets (nxemu-loader core/file_sys/patch_sets.h).
+# When Continue loads a save, a thread cancels the async save read while the reader still waits on it. The wait
+# returns Cancelled (2001-0118) and the game aborts or stays on a black screen. The console never loses this race;
+# an emulator can. These two words are the tested IPS fix: the cancelled read goes back to its wait loop.
+
+@nsobid-70F3F6751D73C644BCE904CCB414E35B
+@version 1.3.4
+@keeps_shaders
+
+set retry - 1
+
+site retry main ada0d4 2a1f03f6 2a1f03e0
+site retry main ada0d8 5284e215 17fffff5
