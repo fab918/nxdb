@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Compiles the NXDB source tree into what NXEmu downloads.
 
-    nxdb_build.py build [--revision N] [--out dist]   games/ -> dist/nxdb.bin.zst, manifest.json, payloads/, packs/
+    nxdb_build.py build [--revision N] [--out dist]   games/ -> binary, manifest, language files, payloads and site
     nxdb_build.py dump dist/nxdb.bin.zst [TITLEID]    reads the file back, as the emulator would
     nxdb_build.py external [--write] [FILE...]       downloads external mods, checks them, derives their build ids
 
@@ -22,9 +22,11 @@ import urllib.request
 import zipfile
 from compression import zstd
 from pathlib import Path
+from urllib.parse import urlsplit
 
 MAGIC = b'NXDB'
 ABI = 1
+TEXT_FORMAT = 1
 HEADER = struct.Struct('<4sHHIIIIII')  # magic, abi, reserved, revision, games, strings off/size, records off/size
 INDEX = struct.Struct('<QII')          # title id, record offset, record size (sorted by title id)
 KINDS = {'patch': 0, 'cheat': 1, 'mod': 2, 'translation': 3}
@@ -36,6 +38,14 @@ TITLE_DIR = re.compile(r'^([0-9A-F]{16}) (.+)$')
 HEX = re.compile(r'^[0-9a-fA-F]+$')
 BAD_NAME = re.compile(r'[<>:"/\\|?*]|[ .]$')
 LANGUAGE = re.compile(r'^[a-z]{2}$')        # NXEmu's interface language codes (en, fr, ja...)
+LANGUAGE_TAG = re.compile(r'[a-z]{2,3}(?:-[A-Z][a-z]{3})?(?:-[A-Z]{2}|-[0-9]{3})?')
+ADDON_ID = re.compile(r'[a-z0-9]+(?:-[a-z0-9]+)*')
+YOUTUBE_ID = re.compile(r'[A-Za-z0-9_-]{11}')
+RENDER_FIELDS = {'engine', 'graphics_api', 'art_style', 'pixel_art', 'antialiasing', 'upscaler',
+                 'docked_resolution', 'handheld_resolution', 'target_fps'}
+GENRES = {'action_adventure', 'racing', 'role_playing'}
+PLAYER_MODES = {'solo', 'local_same_system', 'local_wireless', 'online'}
+PLAYTIME_CATEGORIES = {'main_story', 'main_and_extras', 'completionist'}
 MAX_EXTERNAL = 2 << 30                     # bytes an external archive may have
 MAX_EXTERNAL_FILES = 32                    # loose files an external mod may list
 BAD_PATH = re.compile(r'[\\:*?"<>|]')
@@ -82,13 +92,13 @@ def read_nxpatch(path):
             build = parts[0][len('@nsobid-'):]
         elif parts[0] == '@version' and len(parts) >= 2:
             version = ' '.join(parts[1:])
-        elif parts[0] in ('@requires', '@keeps_shaders'):
+        elif parts[0] in ('@requires', '@keeps_shaders', '@changes_shaders'):
             check(not body, f'{path}: {parts[0]} must come before the param, set and site lines')
             if parts[0] == '@requires':
                 check(len(parts) >= 2 and set(parts[1:]) <= NXPATCH_FEATURES, f'{path}: {line}: features are {", ".join(sorted(NXPATCH_FEATURES))}')
                 requires.update(parts[1:])
             else:
-                check(len(parts) == 1, f'{path}: @keeps_shaders takes nothing')
+                check(len(parts) == 1, f'{path}: {parts[0]} takes nothing')
         else:
             check(not parts[0].startswith('@') and parts[0] in NXPATCH_LINES, f'{path}: unknown line {parts[0]} (NXEmu would ignore the file)')
             body = True
@@ -110,13 +120,16 @@ def read_nxpatch(path):
     return build, version, params
 
 
-def stored_zip(root):
-    """The mod folder as a zip with fixed dates and order: the same files give the same bytes, so the same hash."""
+def mod_zip(root):
+    """The mod folder as a deflated zip with fixed dates, order and level: the same files give the same bytes, so the
+    same hash, for a given zlib (CI pins Python). NXEmu reads stored and deflated entries."""
     out = io.BytesIO()
-    with zipfile.ZipFile(out, 'w', zipfile.ZIP_STORED) as z:
+    with zipfile.ZipFile(out, 'w', zipfile.ZIP_DEFLATED, compresslevel=9) as z:
         for path in sorted(p for p in root.rglob('*') if p.is_file()):
             info = zipfile.ZipInfo(path.relative_to(root.parent).as_posix(), date_time=(1980, 1, 1, 0, 0, 0))
             info.external_attr = 0o644 << 16
+            info.compress_type = zipfile.ZIP_DEFLATED
+            info.compress_level = 9
             z.writestr(info, path.read_bytes())
     return out.getvalue()
 
@@ -181,13 +194,19 @@ def read_mod(folder):
     check(category in CATEGORIES, f'{folder}: category is one of {", ".join(CATEGORIES)}')
     check(category != 'fix' or meta.get('enabled_by_default', True) is True, f'{folder}: a fix must be on by default')
     check(category != 'fix' or not params, f'{folder}: a fix has no parameters (it is not shown)')
-    payload = stored_zip(folder)
+    # mod.json "shader_capture": "keep" for a mod whose RomFS files change no shader (a translation), "off" for code
+    # patches or cheats that change the graphics (a resolution, a shader swap). Without it NXEmu keeps recording the
+    # game's shaders with code patches and cheats, and stops with RomFS files, replaced modules and patch set files
+    # that say @changes_shaders.
+    capture = meta.get('shader_capture')
+    check(capture in (None, 'keep', 'off'), f'{folder}: shader_capture is "keep" or "off"')
+    payload = mod_zip(folder)
     return {
         'name': meta['name'], 'description': meta.get('description', ''), 'license': meta.get('license') or 'permission',
         'kind': 'mod' if 'mod' in kinds else 'patch' if 'patch' in kinds else 'cheat',
         'enabled_by_default': bool(meta.get('enabled_by_default', True)), 'category': category,
         'builds': builds, 'params': params or [], 'payload': payload, 'labels': labels, 'author': meta.get('author', ''),
-        'folder': folder.name,
+        'folder': folder.name, 'has_license_file': (folder / 'LICENSE').is_file(),
     }
 
 
@@ -309,21 +328,222 @@ def read_shader(path, title):
     check(isinstance(versions, list) and all(isinstance(v, str) and v for v in versions) and len(versions) < 256,
           f'{path}: versions lists the game versions the pack covers')
     entry['versions'] = versions
+    entry['key'] = path.stem
     return entry
+
+
+def read_game_editorial(meta, where):
+    """Optional game information and source links for the website."""
+    def text(value):
+        return isinstance(value, str) and bool(value.strip())
+
+    def localized(value):
+        return text(value) or (isinstance(value, dict) and 'en' in value and
+                               all(LANGUAGE_TAG.fullmatch(k) and text(v) for k, v in value.items()))
+
+    def https(value):
+        if not text(value) or any(c.isspace() or c in '\\<>"' for c in value):
+            return False
+        try:
+            url = urlsplit(value)
+            return url.scheme == 'https' and bool(url.hostname) and url.username is None
+        except ValueError:
+            return False
+
+    def entries(key, container):
+        items = container.get(key, [])
+        check(isinstance(items, list) and all(isinstance(item, dict) for item in items),
+              f'{where}: {key} must be a list of objects')
+        return items
+
+    check(isinstance(meta, dict), f'{where}: expected a game object')
+    check('name' not in meta or text(meta['name']), f'{where}: name must be text')
+    metadata = meta.get('metadata', {})
+    check(isinstance(metadata, dict), f'{where}: metadata must be an object')
+    sources = metadata.get('sources', {})
+    check(isinstance(sources, dict) and all(re.fullmatch(r'[a-z][a-z0-9_]*', key) and https(url)
+                                           for key, url in sources.items()),
+          f'{where}: metadata.sources must map source IDs to HTTPS URLs')
+    check(len(set(sources.values())) == len(sources), f'{where}: duplicate metadata source URL')
+
+    def has_source(reference):
+        return text(reference) and (reference in sources or https(reference))
+
+    if 'genres' in metadata:
+        genres = metadata['genres']
+        ids = genres.get('ids') if isinstance(genres, dict) else None
+        check(isinstance(ids, list) and ids and all(text(genre) and genre in GENRES for genre in ids) and
+              len(ids) == len(set(ids)) and has_source(genres.get('source')),
+              f'{where}: genres needs distinct, known IDs and a source')
+    if 'player_modes' in metadata:
+        modes = metadata['player_modes']
+        check(isinstance(modes, dict) and has_source(modes.get('source')) and len(modes) > 1 and
+              set(modes) <= PLAYER_MODES | {'source'}, f'{where}: player_modes needs known modes and a source')
+        for mode, value in modes.items():
+            if mode != 'source':
+                check(isinstance(value, bool) or (mode != 'solo' and isinstance(value, list) and len(value) == 2 and
+                      all(type(count) is int for count in value) and 2 <= value[0] <= value[1]),
+                      f'{where}: player_modes.{mode} needs a boolean or a multiplayer range [min, max]')
+    for key in ('description', 'notes'):
+        check(key not in metadata or localized(metadata[key]), f'{where}: metadata.{key} needs text')
+    titles = metadata.get('titles', {})
+    check(isinstance(titles, dict) and all(LANGUAGE_TAG.fullmatch(k) and text(v) for k, v in titles.items()),
+          f'{where}: metadata.titles must map language codes to text')
+    videos = metadata.get('videos', {})
+    check(isinstance(videos, dict) and videos.keys() <= {'trailer', 'gameplay'} and
+          all(isinstance(value, str) and YOUTUBE_ID.fullmatch(value) for value in videos.values()),
+          f'{where}: metadata.videos accepts trailer and gameplay YouTube IDs')
+    descriptions = metadata.get('addon_descriptions', {})
+    check(isinstance(descriptions, dict) and all(text(k) and localized(v) for k, v in descriptions.items()),
+          f'{where}: addon_descriptions must map add-on names to text')
+    for fact in entries('facts', metadata):
+        check(localized(fact.get('label')) and localized(fact.get('value')) and has_source(fact.get('source')),
+              f'{where}: a fact needs a label, a value and a source')
+    profile = metadata.get('render_profile', {})
+    check(isinstance(profile, dict) and set(profile) <= RENDER_FIELDS, f'{where}: unknown render profile field')
+    for key, entry in profile.items():
+        check(isinstance(entry, dict) and has_source(entry.get('source')), f'{where}: render_profile.{key} needs a source')
+        value = entry.get('value')
+        if key == 'pixel_art':
+            valid = isinstance(value, bool)
+        elif key == 'target_fps':
+            valid = type(value) is int and value > 0
+        else:
+            valid = localized(value)
+        check(valid, f'{where}: invalid render_profile.{key} value')
+    for rating in entries('age_ratings', metadata):
+        check(text(rating.get('system')) and text(rating.get('rating')) and has_source(rating.get('source')),
+              f'{where}: an age rating needs a system, rating and source')
+    languages = metadata.get('languages', {})
+    check(isinstance(languages, dict) and set(languages) <= {'text', 'voice'},
+          f'{where}: metadata.languages accepts text and voice entries')
+    for kind, entry in languages.items():
+        codes = entry.get('codes') if isinstance(entry, dict) else None
+        check(isinstance(codes, list) and codes and
+              all(text(code) and LANGUAGE_TAG.fullmatch(code) for code in codes) and len(codes) == len(set(codes)) and
+              has_source(entry.get('source')), f'{where}: languages.{kind} needs distinct language tags and a source')
+    for rating in entries('ratings', metadata):
+        score, scale = rating.get('score'), rating.get('scale')
+        check(text(rating.get('provider')) and type(score) is int and type(scale) is int and
+              scale > 0 and 0 <= score <= scale and has_source(rating.get('source')),
+              f'{where}: a rating needs a provider, a score within its scale and a source')
+    playtimes = {}
+    for time in entries('playtimes', metadata):
+        estimates = time.get('estimates')
+        if 'estimates' not in time and text(time.get('category')):
+            estimates = {time['category']: time.get('minutes')}
+        check(isinstance(estimates, dict) and estimates and set(estimates) <= PLAYTIME_CATEGORIES and
+              all(type(minutes) is int and minutes > 0 for minutes in estimates.values()) and
+              text(time.get('provider')) and has_source(time.get('source')),
+              f'{where}: a playtime needs known categories, positive minutes, provider and source')
+        check('provider_url' not in time or has_source(time['provider_url']), f'{where}: invalid playtime provider_url')
+        attribution = {k: time[k] for k in ('provider', 'source', 'provider_url') if k in time}
+        dataset = playtimes.setdefault(tuple(attribution.items()), attribution | {'estimates': {}})
+        prior = dataset['estimates']
+        check(all(prior.get(category, minutes) == minutes for category, minutes in estimates.items()),
+              f'{where}: conflicting playtimes for {time["provider"]} and the same source')
+        prior.update(estimates)
+    if playtimes:
+        metadata = metadata | {'playtimes': list(playtimes.values())}
+
+    resources = entries('resources', meta)
+    for resource in resources:
+        name = resource.get('name')
+        versions = resource.get('versions', [])
+        builds = resource.get('build_ids', [])
+        check(text(name) and resource.get('kind') in tuple(KINDS) and
+              localized(resource.get('description', descriptions.get(name))) and https(resource.get('url')),
+              f'{where}: a resource needs a name, kind, description and HTTPS URL')
+        check('author' not in resource or text(resource['author']), f'{where}: resource author must be text')
+        check(isinstance(versions, list) and all(text(v) for v in versions), f'{where}: invalid resource versions')
+        check(isinstance(builds, list) and all(text(b) and re.fullmatch(r'[0-9A-F]{16}', b) for b in builds),
+              f'{where}: resource build IDs must have 16 uppercase hex digits')
+    return metadata, resources
+
+
+def read_game_text(meta, folder):
+    """Merge optional per-language prose with the existing game.json representation."""
+    files = sorted((folder / 'text').glob('*.json'))
+    if not files:
+        return meta
+    check(isinstance(meta, dict) and isinstance(meta.get('metadata', {}), dict), f'{folder}: invalid game metadata')
+    metadata = dict(meta.get('metadata', {}))
+
+    def add_text(container, key, value, lang, path):
+        check(isinstance(value, str) and value.strip(), f'{path}: {key} must be text')
+        previous = container.get(key, {})
+        if isinstance(previous, str):
+            previous = {'en': previous}
+        check(isinstance(previous, dict) and lang not in previous, f'{path}: duplicate {lang} text for {key}')
+        container[key] = previous | {lang: value}
+
+    for path in files:
+        lang = path.stem
+        data = json.loads(path.read_text(encoding='utf-8'))
+        check(LANGUAGE_TAG.fullmatch(lang) and isinstance(data, dict) and data and
+              set(data) <= {'title', 'description', 'notes', 'addon_descriptions'}, f'{path}: invalid language file')
+        if 'title' in data:
+            add_text(metadata, 'titles', data['title'], lang, path)
+        for key in ('description', 'notes'):
+            if key in data:
+                add_text(metadata, key, data[key], lang, path)
+        if 'addon_descriptions' in data:
+            descriptions = data['addon_descriptions']
+            previous = metadata.get('addon_descriptions', {})
+            check(isinstance(descriptions, dict) and isinstance(previous, dict), f'{path}: invalid addon_descriptions')
+            merged = dict(previous)
+            for name, value in descriptions.items():
+                add_text(merged, name, value, lang, path)
+            metadata['addon_descriptions'] = merged
+    return meta | {'metadata': metadata}
 
 
 def read_games(root):
     games = []
+    titles = set()
     for folder in sorted((root / 'games').iterdir()):
         m = TITLE_DIR.match(folder.name)
         check(m, f'{folder.name}: expected "<TITLEID> <Name>"')
-        meta = json.loads((folder / 'game.json').read_text(encoding='utf-8')) if (folder / 'game.json').exists() else {}
+        title = int(m.group(1), 16)
+        check(title not in titles, f'{folder.name}: duplicate Title ID {m.group(1)}')
+        titles.add(title)
+        meta_path = folder / 'game.json'
+        meta = json.loads(meta_path.read_text(encoding='utf-8')) if meta_path.exists() else {}
+        metadata, resources = read_game_editorial(read_game_text(meta, folder), meta_path)
         mods = [read_mod(p) for p in sorted((folder / 'mods').iterdir())] if (folder / 'mods').is_dir() else []
         shaders = [read_shader(p, int(m.group(1), 16)) for p in sorted((folder / 'shaders').glob('*.json'))] if (folder / 'shaders').is_dir() else []
         external = [read_external(p) for p in sorted((folder / 'external').glob('*.json'))] if (folder / 'external').is_dir() else []
-        games.append({'title': int(m.group(1), 16), 'name': meta.get('name', m.group(2)), 'mods': mods, 'shaders': shaders,
-                      'external': external, 'folder': folder.name})
+        game = {'title': title, 'name': meta.get('name', m.group(2)), 'mods': mods, 'shaders': shaders,
+                'external': external, 'folder': folder.name, 'metadata': metadata, 'resources': resources}
+        game['text_addons'] = read_addon_ids(game, meta.get('addon_ids', {}), meta_path)
+        games.append(game)
     return games
+
+
+def read_addon_ids(game, ids, where):
+    """Keep the text identifiers independent of the current binary ABI and add-on payloads."""
+    groups = {'mod': game['mods'], 'external': game['external'], 'shader': game['shaders'], 'resource': game['resources']}
+    check(isinstance(ids, dict) and set(ids) <= groups.keys(), f'{where}: unknown addon_ids group')
+    addons = {}
+    for group, items in groups.items():
+        key_field = 'key' if group == 'shader' else 'name'
+        keys = [item[key_field] for item in items]
+        check(len(set(keys)) == len(keys), f'{where}: duplicate {group} name')
+        declared = ids.get(group, {})
+        check(isinstance(declared, dict) and declared.keys() <= set(keys) and
+              all(isinstance(value, str) and ADDON_ID.fullmatch(value) for value in declared.values()),
+              f'{where}: addon_ids.{group} must map known add-ons to lowercase IDs')
+        for key, item in zip(keys, items):
+            addon_id = declared.get(key)
+            if addon_id is None:
+                # Existing entries can keep building until an author pins their IDs.
+                addon_id = 'legacy-' + sha256(f'{group}\0{key}'.encode('utf-8')).hex()[:16]
+            check(addon_id not in addons, f'{where}: duplicate add-on ID {addon_id}')
+            match = {'context': item['context'].lower(), 'versions': item['versions']} if group == 'shader' else {'name': key}
+            match['type'] = group
+            description = game['metadata'].get('addon_descriptions', {}).get(key, item.get('description', ''))
+            addons[addon_id] = (match, description)
+    return addons
 
 
 # --- Binary ----------------------------------------------------------------------------------------------------------
@@ -467,9 +687,54 @@ class Reader:
 
 # --- Commands --------------------------------------------------------------------------------------------------------
 
+def write_text_packs(games, languages, revision, out):
+    """Write the signed manifest's locale assets and their shared Title ID / add-on ID index."""
+    def write(file, data):
+        body = {'format': TEXT_FORMAT, 'revision': revision} | data
+        raw = (json.dumps(body, ensure_ascii=False, sort_keys=True, separators=(',', ':')) + '\n').encode('utf-8')
+        (out / file).write_bytes(raw)
+        return {'file': file, 'sha256': sha256(raw).hex(), 'size': len(raw)}
+
+    def translated(value, lang, fallback=''):
+        values = value if isinstance(value, dict) else {'en': value}
+        text = values.get(lang)
+        return text if text and text != (fallback if lang == 'en' else values.get('en', fallback)) else None
+
+    index = {}
+    packs = {lang: {} for lang in languages}
+    for game in games:
+        title = f'{game["title"]:016X}'
+        metadata = game['metadata']
+        addons = game['text_addons']
+        if addons:
+            index[title] = {addon_id: match for addon_id, (match, _) in addons.items()}
+        for lang, pack in packs.items():
+            fields = {
+                'title': translated(metadata.get('titles', {}), lang, game['name']),
+                'description': translated(metadata.get('description', ''), lang),
+                'notes': translated(metadata.get('notes', ''), lang),
+            }
+            entry = {key: value for key, value in fields.items() if value}
+            descriptions = {addon_id: text for addon_id, (_, value) in addons.items()
+                            if (text := translated(value, lang))}
+            if descriptions:
+                entry['addons'] = descriptions
+            if entry:
+                pack[title] = entry
+
+    return {
+        'index': write('nxdb-text-index.json', {'games': index}),
+        'languages': {lang: write(f'nxdb-text-{lang}.json', {'locale': lang, 'games': pack})
+                      for lang, pack in packs.items()},
+    }
+
+
 def build(args):
     root = Path(__file__).resolve().parent.parent
     games = read_games(root)
+    locales = json.loads((root / 'tools' / 'site_locales.json').read_text(encoding='utf-8'))
+    languages = set(locales['languages'])
+    check('en' in languages and all(LANGUAGE_TAG.fullmatch(code) for code in languages), 'invalid site languages')
     out = Path(args.out)
     (out / 'payloads').mkdir(parents=True, exist_ok=True)
     (out / 'packs').mkdir(parents=True, exist_ok=True)
@@ -494,29 +759,101 @@ def build(args):
         'nxdb': ABI, 'revision': args.revision,
         'core': {'file': 'nxdb.bin.zst', 'sha256': sha256(packed).hex(), 'size': len(packed), 'raw_size': len(core)},
         'payloads': 'payloads/{sha256}.zip',
+        'text': write_text_packs(games, sorted(languages), args.revision, out),
     }
     (out / 'manifest.json').write_text(json.dumps(manifest, indent=2) + '\n', encoding='utf-8')
-    write_site(games, args.revision, out / 'site')
+    write_site(games, locales, args.revision, out / 'site')
     print(f'{len(games)} games, {sum(len(g["mods"]) for g in games)} mods, {sum(len(g["external"]) for g in games)} external, '
           f'{sum(len(g["shaders"]) for g in games)} shader packs; '
           f'core {len(core)} bytes, {len(packed)} compressed; {payloads} payloads, {packs} pack files')
 
 
-def write_site(games, revision, out):
-    """The browsing and contribution page: tools/site.html with the database inlined, one file, no server."""
+def site_keywords(metadata):
+    """Every localized value of a game's facts and render profile, for the site's search box."""
+    fields = [*metadata.get('facts', []), *(value for key, value in metadata.get('render_profile', {}).items()
+                                             if key not in ('target_fps', 'pixel_art'))]
+    words = []
+    for field in fields:
+        value = field.get('value')
+        for text in (value.values() if isinstance(value, dict) else [value]):
+            if isinstance(text, str) and text not in words:
+                words.append(text)
+    return ' · '.join(words)
+
+
+def write_site(games, locales, revision, out):
+    """Build the static catalogue and its independently loadable language files."""
+    assets = Path(__file__).parent
+    languages = set(locales['languages'])
+    for key, translations in locales['messages'].items():
+        check(set(translations) == languages and all(isinstance(s, str) and s.strip() for s in translations.values()),
+              f'site translation {key} must cover every language')
+        placeholders = set(re.findall(r'\{(\w+)\}', translations['en']))
+        check(all(set(re.findall(r'\{(\w+)\}', s)) == placeholders for s in translations.values()),
+              f'site translation {key} must keep every placeholder')
+    for genre in GENRES:
+        check(f'genre_{genre}' in locales['messages'], f'missing site translation for genre {genre}')
     data = {'repo': os.environ.get('GITHUB_REPOSITORY', 'fab918/nxdb'), 'revision': revision, 'games': [{
         'title': f'{g["title"]:016X}', 'name': g['name'], 'folder': g['folder'],
-        'mods': [{k: m[k] for k in ('name', 'description', 'license', 'kind', 'enabled_by_default', 'category', 'labels', 'author',
+        'metadata': g['metadata'], 'resources': g['resources'],
+        'mods': [{k: m[k] for k in ('name', 'description', 'license', 'kind', 'labels', 'author', 'has_license_file',
                                     'folder', 'params')} | {'builds': [list(b) for b in m['builds']]} for m in g['mods']],
         'external': [{k: e[k] for k in ('name', 'kind', 'homepage', 'size', 'description', 'author', 'license',
-                                        'languages', 'versions')} | {'builds': [list(b) for b in e['builds']]}
+                                        'languages', 'versions')} | {'builds': [list(b) for b in e['builds']],
+                                                                     'size': e['size'] + sum(f['size'] for f in e['files'])}
                      for e in g['external']],
         'shaders': [{'versions': sh['versions'], 'size': sh['nxshader']['size'], 'url': sh['nxshader']['url'],
+                     'description': g['metadata'].get('addon_descriptions', {}).get(sh['key'], sh.get('description', '')),
+                     'author': sh.get('author', ''), 'license': sh.get('license', ''),
                      'recipes': sh.get('recipes', {}).get('url', '')} for sh in g['shaders']],
     } for g in sorted(games, key=lambda g: g['name'].lower())]}
-    text = json.dumps(data, ensure_ascii=False, separators=(',', ':')).replace('</', '<\\/')
-    page = (Path(__file__).parent / 'site.html').read_text(encoding='utf-8').replace('/*NXDB*/null', text)
-    out.mkdir(parents=True, exist_ok=True)
+
+    def compact(value):
+        return json.dumps(value, ensure_ascii=False, separators=(',', ':')).replace('</', '<\\/')
+
+    def hashed(folder, stem, suffix, content):
+        """Write content under a name holding its hash, so the files can be cached forever."""
+        directory = out / folder
+        directory.mkdir(parents=True, exist_ok=True)
+        filename = f'{stem}.{sha256(content).hex()[:16]}{suffix}'
+        (directory / filename).write_bytes(content)
+        return f'{folder}/{filename}'
+
+    # Each game's details (descriptions in every language, add-ons, overview) live in their own file that the page
+    # loads when the game is opened; the page itself keeps only what the list, the filters and the search need.
+    def versions_of(item):
+        return list(dict.fromkeys([*item.get('versions', []), *(b[1] for b in item['builds'] if b[1])]))
+
+    index = []
+    for game in data['games']:
+        metadata = game['metadata']
+        addons = ([[m['kind'], m['name'], versions_of(m)] for m in game['mods']] +
+                  [[e['kind'], e['name'], versions_of(e)] for e in game['external']] +
+                  [['shader', '', sh['versions']] for sh in game['shaders']] +
+                  [[r['kind'], r['name'], r.get('versions', [])] for r in game['resources']])
+        detail = {key: game[key] for key in ('metadata', 'mods', 'external', 'shaders', 'resources')}
+        entry = {'title': game['title'], 'name': game['name'], 'folder': game['folder'], 'addons': addons,
+                 'detail': hashed('games', game['title'], '.json', compact(detail).encode('utf-8'))}
+        if metadata.get('titles'):
+            entry['titles'] = metadata['titles']
+        if metadata.get('genres'):
+            entry['genres'] = metadata['genres']['ids']
+        if keywords := site_keywords(metadata):
+            entry['keywords'] = keywords
+        index.append(entry)
+
+    language_files = {}
+    for code in locales['languages']:
+        messages = {key: translations[code] for key, translations in locales['messages'].items()}
+        script = f'window.NXDB_TEXT ??= {{}}; window.NXDB_TEXT[{compact(code)}] = {compact(messages)};\n'
+        language_files[code] = hashed('i18n', code, '.js', script.encode('utf-8'))
+    images = {name: hashed('assets', Path(name).stem, Path(name).suffix, (assets / name).read_bytes())
+              for name in ('howlongtobeat.png', 'pegi-12.png', 'esrb-e10.svg')}
+    site = {'repo': data['repo'], 'revision': revision, 'games': index, 'languages': locales['languages'],
+            'languageFiles': language_files, 'hltbLogo': images['howlongtobeat.png'],
+            'ageLogos': {'PEGI:12': images['pegi-12.png'], 'ESRB:E10+': images['esrb-e10.svg']}}
+    page = (assets / 'site.html').read_text(encoding='utf-8').replace('/*NXDB_EN*/', language_files['en'])
+    page = page.replace('/*NXDB*/null', compact(site))
     (out / 'index.html').write_text(page, encoding='utf-8', newline='\n')
 
 

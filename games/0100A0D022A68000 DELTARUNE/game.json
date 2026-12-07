@@ -1,0 +1,31 @@
+{
+    "addon_ids": {
+        "external": {
+            "Traduction française": "french-translation"
+        }
+    },
+    "metadata": {
+        "sources": {
+            "nintendo": "https://www.nintendo.com/us/store/products/70010000094450/"
+        },
+        "genres": {
+            "ids": [
+                "role_playing"
+            ],
+            "source": "nintendo"
+        },
+        "player_modes": {
+            "source": "nintendo",
+            "solo": true,
+            "local_same_system": false,
+            "local_wireless": false,
+            "online": false
+        },
+        "render_profile": {
+            "pixel_art": {
+                "value": true,
+                "source": "nintendo"
+            }
+        }
+    }
+}

@@ -1,0 +1,12 @@
+{
+  "description": "Eine Erkundung unter Schloss Hyrule endet in einer Katastrophe. Zelda verschwindet, und das Schloss wird aus dem Boden gerissen. Auf ihrer Spur gelangt Link von schwebenden Inseln bis in den Untergrund. Ein paar Bretter und ein Ventilator werden zum Fluggerät. Ein herabgestürzter Felsen trägt ihn zurück in den Himmel, wenn er dessen Bewegung umkehrt. Die Hinweise, die Zelda hinterlassen hat, führen ihn schließlich zu den Ursprüngen des Königreichs.",
+  "addon_descriptions": {
+    "Dynamic FPS": "Wechsle im Spiel zwischen 30, 40 und 60 FPS bei normaler Spielgeschwindigkeit.",
+    "UltraCam": "UltraCam 3.0 ergänzt höhere Bildraten, eine freie Kamera und Grafikoptionen. Öffne das Menü mit ZL + ZR + Druck auf den linken Stick oder F12.",
+    "Serfrost Defogger": "Base Defogger v2.4 reduziert Nebel im Freien und in Höhlen. Er ändert deren Paletten. Teste ihn getrennt von Mods, die dieselben Dateien ersetzen.",
+    "Atmosphère cheats (1.4.3)": "Zum Einstieg: unbegrenzte Ausdauer, unbegrenzte Sonau-Energie oder unzerstörbare Ausrüstung. Codes zum Wiederherstellen der Originalwerte sind enthalten. Die Ausführung in NxEmu muss noch geprüft werden.",
+    "Quick Durability UI": "Zeigt in 1.4.3 die Haltbarkeit der Ausrüstung im Schnellmenü. Die Emulator-ZIP nutzt subsdk6 und kollidiert mit anderen Plugins in diesem Slot. In NxEmu noch ungetestet.",
+    "Hyrule Rebeautified": "Ändert Biome und Beleuchtung an der Oberfläche und im Untergrund. Version 2.0.0 benötigt den Tears of the Kingdom Mod Manager (TKMM), um den Mod zu erstellen.",
+    "Any Aspect Ratio": "Erstellt einen Seitenverhältnis-Patch mit angepasstem HUD und einer Korrektur für schwarze Menüs. Prüfe, ob er zu deiner Spielversion passt."
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "description": "Een tocht onder het kasteel van Hyrule loopt uit op een ramp. Zelda verdwijnt en het kasteel wordt uit de grond getild. Link volgt haar spoor van zwevende eilanden tot diep onder het koninkrijk. Met wat planken en een ventilator bouwt hij een vliegmachine. Door de beweging van een gevallen rotsblok om te keren kan hij erop terug naar de hemel. De aanwijzingen die Zelda achterliet voeren hem naar het ontstaan van Hyrule.",
+  "addon_descriptions": {
+    "Dynamic FPS": "Wissel tijdens het spelen tussen 30, 40 en 60 FPS met behoud van de normale spelsnelheid.",
+    "UltraCam": "UltraCam 3.0 biedt hogere beeldsnelheden, een vrije camera en grafische opties. Open het menu met ZL + ZR + druk op de linker stick of F12.",
+    "Serfrost Defogger": "Base Defogger v2.4 vermindert mist buiten en in grotten. Het wijzigt hun paletten. Test het afzonderlijk van mods die dezelfde bestanden vervangen.",
+    "Atmosphère cheats (1.4.3)": "Probeer eerst onbeperkt uithoudingsvermogen, onbeperkte Zonai-batterij of onbreekbare uitrusting. Herstelcodes zijn inbegrepen. Werking in NxEmu moet nog worden getest.",
+    "Quick Durability UI": "Toont de duurzaamheid van uitrusting in het snelmenu op 1.4.3. De emulator-ZIP gebruikt subsdk6 en botst met andere plug-ins in dat slot. Nog niet getest in NxEmu.",
+    "Hyrule Rebeautified": "Wijzigt biomen en verlichting aan het oppervlak en in de Diepten. Versie 2.0.0 vereist Tears of the Kingdom Mod Manager (TKMM) om de mod te genereren.",
+    "Any Aspect Ratio": "Genereert een beeldverhoudingspatch met aangepast HUD en een oplossing voor zwarte menu’s. Controleer of de patch bij je spelversie past."
+  }
+}

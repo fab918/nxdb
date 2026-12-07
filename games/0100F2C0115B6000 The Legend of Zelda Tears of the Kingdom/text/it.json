@@ -1,0 +1,12 @@
+{
+  "description": "Una spedizione sotto il castello di Hyrule finisce in un disastro. Zelda scompare e il castello si solleva da terra. Per ritrovarla, Link segue le sue tracce dalle isole sospese nel cielo fino al sottosuolo. Qualche asse e una ventola possono diventare un velivolo, mentre un masso caduto dal cielo si trasforma in un ascensore se Link ne inverte il movimento. Gli indizi lasciati da Zelda lo riportano alle origini del regno.",
+  "addon_descriptions": {
+    "Dynamic FPS": "Passa tra 30, 40 e 60 FPS durante il gioco mantenendone la velocità normale.",
+    "UltraCam": "UltraCam 3.0 aggiunge frame rate più alti, telecamera libera e opzioni grafiche. Apri il menu con ZL + ZR + pressione dello stick sinistro o F12.",
+    "Serfrost Defogger": "Base Defogger v2.4 riduce la nebbia all’aperto e nelle grotte. Ne modifica le palette. Provalo separatamente dalle mod che sostituiscono gli stessi file.",
+    "Atmosphère cheats (1.4.3)": "Per iniziare: vigore illimitato, batteria Zonai illimitata o equipaggiamento indistruttibile. Include codici di ripristino. Funzionamento in NxEmu da verificare.",
+    "Quick Durability UI": "Mostra la durata dell’equipaggiamento nel menu rapido su 1.4.3. Lo ZIP per emulatori usa subsdk6 ed entra in conflitto con altri plugin nello stesso slot. Da provare su NxEmu.",
+    "Hyrule Rebeautified": "Cambia i biomi e l’illuminazione in superficie e nel sottosuolo. La versione 2.0.0 richiede Tears of the Kingdom Mod Manager (TKMM) per creare la mod.",
+    "Any Aspect Ratio": "Genera una patch per il formato dello schermo con HUD adattato e una correzione per i menu neri. Verifica che corrisponda alla tua versione del gioco."
+  }
+}

@@ -1,0 +1,32 @@
+{
+    "addon_ids": {
+        "mod": {
+            "Culling Sync": "culling-sync"
+        }
+    },
+    "metadata": {
+        "sources": {
+            "nintendo": "https://www.nintendo.com/en-gb/Games/Nintendo-Switch-games/Pokemon-Legends-Z-A-2533423.html"
+        },
+        "genres": {
+            "ids": [
+                "role_playing",
+                "action_adventure"
+            ],
+            "source": "nintendo"
+        },
+        "player_modes": {
+            "source": "nintendo",
+            "solo": true,
+            "local_same_system": false,
+            "local_wireless": [
+                2,
+                4
+            ],
+            "online": [
+                2,
+                4
+            ]
+        }
+    }
+}

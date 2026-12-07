@@ -6,256 +6,852 @@
 <title>NXDB</title>
 <style>
 :root {
-  --bg: #f7f7f5; --card: #ffffff; --text: #1d1d1f; --muted: #6e6e73; --line: #e3e3e0;
-  --accent: #d6336c; --accent-soft: #fbe7ee; --ok: #2b8a3e; --ok-soft: #e6f4ea; --code: #f1f1ee;
-  --radius: 12px;
+  --bg: #f2f5f9; --card: #fff; --inset: #f5f7fb; --line: #dce3ed;
+  --text: #172238; --muted: #526179; --accent: #244ec9; --accent-soft: #e8efff;
+  --ok: #226350; --ok-soft: #e2f2eb; --shadow: 0 2px 6px #2436570d;
   color-scheme: light dark;
 }
 @media (prefers-color-scheme: dark) {
-  :root { --bg: #141416; --card: #1d1d20; --text: #ececf0; --muted: #9a9aa2; --line: #2e2e33;
-          --accent: #f06595; --accent-soft: #3a1f2a; --ok: #69db7c; --ok-soft: #1f3324; --code: #232327; }
+  :root {
+    --bg: #101520; --card: #171f2e; --inset: #111827; --line: #2b374b;
+    --text: #eef3fb; --muted: #a7b5ca; --accent: #a6bcff; --accent-soft: #252f50;
+    --ok: #a1ddc2; --ok-soft: #223b38; --shadow: none;
+  }
 }
 * { box-sizing: border-box; }
-body { margin: 0; background: var(--bg); color: var(--text);
-       font: 15px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
-a { color: var(--accent); text-decoration: none; }
-a:hover { text-decoration: underline; }
-header { max-width: 920px; margin: 0 auto; padding: 32px 20px 8px; display: flex; align-items: baseline; gap: 16px; flex-wrap: wrap; }
-header h1 { margin: 0; font-size: 26px; letter-spacing: -.02em; }
-header .sub { color: var(--muted); flex: 1; }
-nav { display: flex; gap: 4px; background: var(--card); border: 1px solid var(--line); border-radius: 999px; padding: 3px; }
-nav button { border: 0; background: none; color: var(--muted); padding: 6px 14px; border-radius: 999px; font: inherit; cursor: pointer; }
-nav button[aria-selected="true"] { background: var(--accent); color: #fff; }
-main { max-width: 920px; margin: 0 auto; padding: 12px 20px 60px; }
-.tools { display: flex; gap: 10px; flex-wrap: wrap; margin: 8px 0 18px; }
-input, select, textarea { font: inherit; color: var(--text); background: var(--card); border: 1px solid var(--line);
-                          border-radius: 8px; padding: 8px 10px; width: 100%; }
-input:focus, select:focus, textarea:focus { outline: 2px solid var(--accent-soft); border-color: var(--accent); }
-.tools input { flex: 1; min-width: 200px; }
-.chips { display: flex; gap: 6px; flex-wrap: wrap; }
-.chip { border: 1px solid var(--line); background: var(--card); color: var(--muted); border-radius: 999px;
-        padding: 5px 12px; font: inherit; font-size: 13px; cursor: pointer; }
+body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.5 system-ui, sans-serif; }
+a { color: var(--accent); text-underline-offset: .18em; }
+button, select, summary { cursor: pointer; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+[hidden] { display: none !important; }
+header, main, footer { width: min(100% - 32px, 1040px); margin-inline: auto; }
+header { display: flex; align-items: center; gap: 20px; padding-block: 36px 22px; }
+header h1 { margin: 0; font-size: 30px; line-height: 1; letter-spacing: -.055em; }
+header .sub { flex: 1; margin: 3px 0 0; color: var(--muted); font-size: 13px; }
+nav { display: inline-flex; gap: 3px; padding: 3px; background: var(--inset); border: 1px solid var(--line); border-radius: 9px; }
+nav button, .game-views button {
+  padding: 6px 12px; border: 0; border-radius: 6px; background: transparent; color: var(--muted);
+  font: inherit; font-weight: 600; white-space: nowrap;
+}
+nav button[aria-selected="true"], .game-views button[aria-pressed="true"] { color: var(--accent); background: var(--accent-soft); }
+#language { width: auto; max-width: 100%; padding: 6px 8px; }
+#language-status { color: var(--muted); font-size: 12px; }
+main { padding-bottom: 36px; }
+.tools { display: grid; gap: 12px; margin-bottom: 15px; }
+input, select, textarea {
+  width: 100%; padding: 8px 11px; border: 1px solid var(--line); border-radius: 8px;
+  background: var(--card); color: var(--text); font: inherit;
+}
+.tools input { min-height: 46px; padding-inline: 14px; font-size: 16px; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.chip {
+  padding: 4px 11px; border: 1px solid var(--line); border-radius: 6px; background: var(--card);
+  color: var(--muted); font: inherit; font-size: 13px;
+}
 .chip[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); background: var(--accent-soft); }
-.game { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); margin-bottom: 10px; }
-.game summary { list-style: none; cursor: pointer; padding: 14px 18px; display: flex; gap: 12px; align-items: center; }
-.game summary::-webkit-details-marker { display: none; }
-.game summary .name { font-weight: 600; flex: 1; }
-.tid { font: 12px ui-monospace, "Cascadia Mono", Consolas, monospace; color: var(--muted); }
-.count { font-size: 12px; color: var(--muted); }
-.items { border-top: 1px solid var(--line); padding: 4px 18px 10px; }
-.item { padding: 12px 0; border-bottom: 1px solid var(--line); }
-.item:last-child { border-bottom: 0; }
-.item .head { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
-.item .title { font-weight: 600; }
-.item p { margin: 4px 0; color: var(--muted); }
-.tag { font-size: 11px; text-transform: uppercase; letter-spacing: .04em; padding: 2px 7px; border-radius: 5px;
-       background: var(--code); color: var(--muted); }
-.tag.kind { background: var(--accent-soft); color: var(--accent); }
+.game { min-width: 0; margin-bottom: 8px; background: var(--card); border: 1px solid var(--line); border-radius: 12px; box-shadow: var(--shadow); }
+.game > summary { list-style: none; }
+.game > summary::-webkit-details-marker { display: none; }
+.game > summary { display: grid; grid-template-columns: 44px minmax(0, 1fr) auto 8px; align-items: center; gap: 14px; padding: 10px 18px; border-radius: 11px; }
+.game-cover { position: relative; display: grid; place-items: center; width: 44px; height: 44px; overflow: hidden; border-radius: 8px; background: var(--inset); color: var(--muted); }
+.game-cover img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.game > summary:hover { background: var(--inset); }
+.game > summary::after {
+  content: ''; width: 6px; height: 6px; border-bottom: 1.5px solid var(--muted);
+  border-right: 1.5px solid var(--muted); transform: rotate(45deg); margin-top: -3px;
+}
+.game[open] > summary::after { transform: rotate(225deg); margin-top: 3px; }
+.game-title, .addon-title { min-width: 0; overflow-wrap: anywhere; }
+.game-title { display: flex; flex-direction: column; gap: 1px; }
+.game-title strong { font-size: 16px; font-weight: 650; line-height: 1.3; }
+.game-title code { color: var(--muted); font: 11px ui-monospace, monospace; letter-spacing: .02em; }
+.kind-badges { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 5px; }
+.kind-badge { --item-accent: var(--accent); --item-soft: var(--accent-soft);
+  display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px 2px 6px; border-radius: 999px;
+  background: var(--item-soft); color: var(--item-accent); font-size: 12px; font-weight: 650; font-variant-numeric: tabular-nums; }
+.loading { margin: 0; padding: 22px 18px; color: var(--muted); font-size: 13px; }
+.game-body { border-top: 1px solid var(--line); }
+.game-views { display: flex; flex-wrap: wrap; gap: 4px; padding: 10px 18px 0; }
+.game-views button { font-size: 13px; }
+.game-info { display: grid; gap: 14px; padding: 14px 18px 18px; }
+.overview-intro { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px; }
+.overview-intro:not(:has(.game-banner:not([hidden]), .overview-summary, .ratings)) { display: none; }
+.overview-summary { flex: 1 1 330px; min-width: 0; }
+.game-synopsis { margin: 0; padding: 12px 0; font-size: 15px; line-height: 1.65; }
+.game-banner { display: block; width: clamp(150px, 22%, 225px); height: auto; aspect-ratio: 16 / 9;
+  object-fit: cover; border-radius: 8px; }
+.game-videos { display: flex; flex-wrap: wrap; gap: 6px; }
+.game-videos a { display: inline-flex; align-items: center; gap: 5px; padding: 4px 8px; border: 1px solid var(--line);
+  border-radius: 6px; color: var(--accent); background: var(--inset); font-size: 12px; font-weight: 600; text-decoration: none; }
+.game-videos a:hover { border-color: var(--accent); }
+.ratings { display: flex; flex-wrap: wrap; gap: 8px; max-width: 100%; }
+.age-ratings { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding-top: 9px; border-top: 1px solid var(--line); }
+.age-ratings span { margin-inline-end: auto; color: var(--muted); font-size: 12px; font-weight: 600; }
+.age-ratings a { display: inline-flex; align-items: center; }
+.age-ratings img { display: block; width: auto; height: 38px; }
+.score {
+  display: flex; align-items: center; gap: 11px; min-width: 0; max-width: 100%; padding: 10px 12px;
+  border: 1px solid var(--line); border-radius: 11px; background: var(--inset);
+  text-decoration: none; color: var(--text);
+}
+.score:hover { border-color: var(--ok); background: var(--ok-soft); }
+.score-value {
+  display: flex; flex: 0 0 58px; flex-direction: column; align-items: center; justify-content: center; height: 58px;
+  border-radius: 50%; color: var(--ok); font-size: 20px; font-weight: 750; line-height: 1;
+  background: radial-gradient(closest-side, var(--inset) 83%, transparent 85%),
+              conic-gradient(var(--ok) var(--score-fill), var(--line) 0);
+}
+.score-value small { margin-top: 2px; color: var(--muted); font-size: 10px; font-weight: 550; }
+.score-provider { font-size: 13px; font-weight: 700; overflow-wrap: anywhere; }
+.score-arrow { margin-inline-start: auto; align-self: flex-start; color: var(--muted); font-size: 12px; line-height: 1; }
+.overview-section { min-width: 0; border: 1px solid var(--line); border-radius: 9px; background: var(--inset); }
+.overview-section h3 { margin: 0; padding: 8px 12px; border-bottom: 1px solid var(--line); font-size: 13px; }
+.overview-section h3.with-source { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.with-source a { font-size: 12px; font-weight: 500; }
+.playtime-attribution { margin-inline-start: 5px; color: var(--muted); font-size: 11px; font-weight: 400; }
+.playtimes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); margin: 0; }
+.playtimes > div { display: flex; flex-direction: column; gap: 3px; min-width: 0; padding: 8px 12px; }
+.playtimes > div + div { border-inline-start: 1px solid var(--line); }
+.game-info .playtimes dd { margin-top: auto; font-weight: 700; font-size: 16px; }
+.provider-logo { display: inline-block; vertical-align: middle; width: 16px; height: 16px; margin-inline-start: 4px; border-radius: 3px; background: #172238; }
+.overview-details { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 10px; align-items: start; }
+.overview-details > section:only-child { grid-column: 1 / -1; }
+.game-facts, .game-languages { display: grid; gap: 9px 14px; margin: 0; padding: 10px 12px 12px; }
+.game-facts { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.player-modes .game-facts { grid-template-columns: repeat(auto-fit, minmax(min(100px, 100%), 1fr)); }
+.game-facts > div { min-width: 0; }
+.render-profile h3 { padding-block: 6px; background: var(--accent-soft); color: var(--accent); border-radius: 8px 8px 0 0; font-size: 12px; }
+.render-profile .game-facts { gap: 6px 14px; padding-block: 8px; }
+.render-profile dt { font-size: 11px; }
+.render-profile dd { font-size: 12px; }
+.game-languages dd { font-size: 13px; line-height: 1.55; }
+.game-languages > div + div { padding-top: 8px; border-top: 1px solid var(--line); }
+.game-info dt { color: var(--muted); font-size: 12px; overflow-wrap: anywhere; hyphens: auto; }
+.game-info dd { margin: 2px 0 0; overflow-wrap: anywhere; }
+.game-info dd a { color: inherit; text-decoration-color: var(--line); }
+.game-info dd a:hover { color: var(--accent); text-decoration-color: currentColor; }
+.game-info .game-note { margin: 0; padding: 10px 12px; border-inline-start: 2px solid var(--accent); background: var(--inset); color: var(--muted); font-size: 13px; }
+.overview-coverage { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; }
+.overview-coverage > div { min-width: 95px; padding: 8px 12px; border-radius: 8px; border: 1px solid var(--line); background: var(--inset); }
+.overview-coverage dd { font-weight: 700; }
+.items { padding: 16px 18px 18px; }
+.addon-filters { margin-bottom: 12px; }
+.addon-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.addon-card {
+  --item-accent: var(--accent); --item-soft: var(--accent-soft);
+  display: flex; flex-direction: column; min-width: 0; overflow-wrap: anywhere;
+  background: var(--inset); border: 1px solid var(--line); border-radius: 10px;
+}
+[data-kind="mod"], [data-kind="translation"] { --item-accent: var(--ok); --item-soft: var(--ok-soft); }
+[data-kind="cheat"] { --item-accent: #94511d; --item-soft: #fbebdd; }
+[data-kind="shader"] { --item-accent: #6543aa; --item-soft: #eee8ff; }
+@media (prefers-color-scheme: dark) {
+  [data-kind="cheat"] { --item-accent: #ffcd9d; --item-soft: #3b2b24; }
+  [data-kind="shader"] { --item-accent: #d3b9ff; --item-soft: #302748; }
+}
+.addon-main { padding: 13px 14px 12px; }
+.addon-head { display: flex; align-items: center; gap: 10px; }
+.addon-icon {
+  display: grid; place-items: center; flex: 0 0 36px; width: 36px; height: 36px;
+  border-radius: 9px; background: var(--item-soft); color: var(--item-accent);
+}
+.addon-head small { display: block; color: var(--item-accent); font-size: 11px; font-weight: 650; }
+.addon-title { margin: 0; font-size: 16px; font-weight: 700; line-height: 1.3; }
+.addon-desc { margin: 9px 0 10px; font-size: 14px; line-height: 1.6; }
+.addon-footer {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px;
+  margin-top: auto; padding: 9px 14px; border-top: 1px solid var(--line); background: var(--card); border-radius: 0 0 9px 9px;
+  color: var(--muted); font-size: 12px;
+}
+.addon-author, .license-mark { display: inline-flex; align-items: center; gap: 5px; }
+.addon-author { min-width: 0; }
+.addon-author svg, .license-mark svg { flex: 0 0 auto; }
+.license-mark {
+  padding: 1px 5px; border-radius: 4px; background: var(--ok-soft); color: var(--ok);
+  font: 650 11px/1.5 ui-monospace, monospace; text-decoration: none;
+}
+.addon-links { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; margin-inline-start: auto; }
+.addon-links a { font-weight: 600; }
+.tag { display: inline-block; padding: 2px 7px; border-radius: 4px; background: var(--inset); color: var(--muted); font-size: 11px; }
 .tag.lang { background: var(--ok-soft); color: var(--ok); }
-.meta { font-size: 13px; color: var(--muted); display: flex; gap: 14px; flex-wrap: wrap; margin-top: 4px; }
-.versions span { font: 12px ui-monospace, Consolas, monospace; background: var(--code); padding: 1px 6px; border-radius: 4px; margin-right: 4px; }
-.empty { color: var(--muted); text-align: center; padding: 40px 0; }
-.panel { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 20px; margin-bottom: 16px; }
+.meta { display: flex; flex-wrap: wrap; align-items: baseline; gap: 5px 12px; color: var(--muted); font-size: 13px; }
+.meta > * { min-width: 0; overflow-wrap: anywhere; }
+.versions { display: inline-flex; flex-wrap: wrap; gap: 3px 5px; align-items: center; max-width: 100%; }
+.versions span { padding: 1px 5px; border-radius: 4px; background: var(--inset); font: 12px ui-monospace, monospace; }
+.empty { padding-block: 32px; text-align: center; color: var(--muted); }
+#more-games { display: block; margin: 14px auto 0; }
+.panel { margin-bottom: 12px; padding: 18px; background: var(--card); border: 1px solid var(--line); border-radius: 12px; }
 .panel h2 { margin: 0 0 4px; font-size: 18px; }
-.panel > p { margin: 0 0 16px; color: var(--muted); }
-.grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px 16px; }
+.panel > p { margin: 0 0 14px; color: var(--muted); }
+.grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 14px; }
 .grid .wide { grid-column: 1 / -1; }
-label { display: block; font-size: 13px; font-weight: 600; margin-bottom: 4px; }
-label small { font-weight: 400; color: var(--muted); }
-pre { background: var(--code); border-radius: 8px; padding: 14px; overflow: auto; font: 12.5px/1.5 ui-monospace, Consolas, monospace; margin: 0; }
-.actions { display: flex; gap: 10px; margin: 14px 0 10px; flex-wrap: wrap; align-items: center; }
-.btn { border: 1px solid var(--line); background: var(--card); color: var(--text); border-radius: 8px; padding: 8px 14px;
-       font: inherit; cursor: pointer; }
-.btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
-.hint { font-size: 13px; color: var(--muted); }
-.error { color: var(--accent); font-size: 13px; }
-footer { text-align: center; color: var(--muted); font-size: 13px; padding-bottom: 40px; }
-@media (max-width: 640px) { .grid { grid-template-columns: 1fr; } }
+label { display: block; margin-bottom: 4px; font-size: 13px; font-weight: 600; }
+label small { color: var(--muted); font-weight: 400; }
+pre { margin: 0; padding: 12px; overflow: auto; border-radius: 7px; background: var(--inset); }
+.actions { display: flex; flex-wrap: wrap; gap: 8px; margin-block: 12px; }
+.btn { padding: 7px 12px; border: 1px solid var(--line); border-radius: 7px; background: var(--card); color: var(--text); font: inherit; }
+.btn.primary { border-color: var(--accent); color: var(--accent); background: var(--accent-soft); }
+.btn:disabled { opacity: .6; cursor: default; }
+.hint, .error, footer { color: var(--muted); font-size: 13px; }
+.contribute-head { margin-bottom: 14px; }
+.contribute-head h2 { margin: 0 0 2px; font-size: 22px; letter-spacing: -.02em; }
+.contribute-head > p { margin: 0 0 14px; color: var(--muted); }
+.form-cards { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+.form-card {
+  display: flex; flex-direction: column; align-items: flex-start; gap: 6px; padding: 14px; text-align: start;
+  border: 1px solid var(--line); border-radius: 12px; background: var(--card); color: var(--text); font: inherit;
+  box-shadow: var(--shadow); transition: border-color .15s, background .15s;
+}
+.form-card:hover { border-color: var(--accent); }
+.form-card[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); box-shadow: inset 0 0 0 1px var(--accent); }
+.form-card-icon { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 9px; background: var(--accent-soft); color: var(--accent); }
+.form-card[aria-pressed="true"] .form-card-icon { background: var(--accent); color: var(--card); }
+.form-card strong { font-size: 14px; line-height: 1.3; }
+.form-card small { color: var(--muted); font-size: 12px; line-height: 1.45; }
+.contribute-layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(280px, 360px); gap: 14px; align-items: start; }
+.issue-panel { position: sticky; top: 14px; }
+.issue-panel pre { max-height: 55vh; font-size: 12px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.issue-panel .actions { margin-bottom: 4px; }
+.issue-panel .btn.primary { flex: 1 1 auto; }
+.form .grid.three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.form .grid.four { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.section { min-width: 0; margin: 16px 0 0; padding: 14px 0 0; border: 0; border-top: 1px solid var(--line); }
+.section legend { float: left; width: 100%; margin-bottom: 10px; padding: 0; font-size: 14px; font-weight: 700; }
+.section legend + * { clear: both; }
+.checks { display: flex; flex-wrap: wrap; gap: 6px; }
+.check { display: inline-flex; align-items: center; gap: 6px; margin: 0; padding: 6px 10px; border: 1px solid var(--line);
+  border-radius: 8px; background: var(--card); font-weight: 500; cursor: pointer; }
+.check:has(input:checked) { border-color: var(--accent); color: var(--accent); background: var(--accent-soft); }
+.check input { width: auto; margin: 0; accent-color: var(--accent); }
+textarea { resize: vertical; }
+input:focus, select:focus, textarea:focus { border-color: var(--accent); outline: none; box-shadow: 0 0 0 3px var(--accent-soft); }
+@media (max-width: 900px) {
+  .contribute-layout { grid-template-columns: minmax(0, 1fr); }
+  .issue-panel { position: static; }
+  .form-cards, .form .grid.four { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+footer { padding-bottom: 30px; text-align: center; }
+@media (max-width: 720px) {
+  header { flex-wrap: wrap; gap: 10px 14px; padding-block: 23px 15px; }
+  header .sub { flex-basis: calc(100% - 90px); }
+  .game-facts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .overview-details { grid-template-columns: minmax(0, 1fr); }
+  .addon-grid { grid-template-columns: minmax(0, 1fr); }
+  .overview-summary { flex-basis: 100%; }
+}
+@media (max-width: 440px) {
+  .grid, .form .grid.three, .form .grid.four { grid-template-columns: 1fr; }
+  .form-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .form-card { flex-direction: row; align-items: center; gap: 9px; padding: 10px; }
+  .form-card small { display: none; }
+  .form-card-icon { flex: 0 0 30px; width: 30px; height: 30px; }
+  .form-card strong { font-size: 13px; }
+  .playtimes > div { padding: 8px; }
+  .game-info .playtimes dd { font-size: 15px; }
+  .game-synopsis { padding: 2px 0; }
+  .ratings { flex: 1 1 100%; }
+  .score { flex: 1 1 170px; padding-block: 7px; }
+  .age-ratings img { height: 34px; }
+  .game > summary, .game-info, .items { padding-inline: 12px; }
+  .game-views { padding-inline: 12px; }
+  .game > summary { grid-template-columns: 40px minmax(0, 1fr) 8px; gap: 4px 12px; }
+  .game-cover { width: 40px; height: 40px; }
+  .kind-badges { grid-column: 2; grid-row: 2; justify-content: flex-start; }
+}
 </style>
 </head>
 <body>
 <header>
   <h1>NXDB</h1>
-  <span class="sub">Mods, patches, cheats and shader packs for NXEmu</span>
+  <span class="sub" data-msg="subtitle">Mods, patches, cheats and shader packs for NXEmu</span>
   <nav role="tablist">
-    <button role="tab" aria-selected="true" data-view="browse">Browse</button>
-    <button role="tab" aria-selected="false" data-view="contribute">Contribute</button>
+    <button role="tab" aria-selected="true" data-view="browse" data-msg="browse">Browse</button>
+    <button role="tab" aria-selected="false" data-view="contribute" data-msg="contribute">Contribute</button>
   </nav>
+  <select id="language" aria-label="Site language"></select>
+  <span id="language-status" role="status" hidden></span>
 </header>
 <main>
   <section id="browse">
     <div class="tools">
-      <input id="search" type="search" placeholder="Search a game, a mod or a title ID" autocomplete="off">
+      <input id="search" type="search" data-placeholder="search" placeholder="Search a game, a mod or a title ID" autocomplete="off">
       <div class="chips" id="filters"></div>
     </div>
     <div id="games"></div>
+    <button id="more-games" type="button" class="btn" data-msg="show_more" hidden>Show more games</button>
   </section>
 
   <section id="contribute" hidden>
-    <div class="panel">
-      <h2>What would you like to add?</h2>
-      <p>Fill the form: the page writes the entry and opens an issue with it. A maintainer checks it and adds it.</p>
-      <div class="chips" id="forms"></div>
+    <div class="contribute-head">
+      <h2 data-msg="contribute_heading">What would you like to add?</h2>
+      <p data-msg="contribute_intro">Fill in the form to prepare a GitHub issue for the maintainers.</p>
+      <div class="form-cards" id="forms" role="group"></div>
     </div>
-
+    <div class="contribute-layout">
+      <div class="contribute-forms">
     <div class="panel form" data-form="external">
-      <h2>Link a mod hosted by its author</h2>
-      <p>A translation or a graphics pack published elsewhere. NXDB keeps only the link and the archive's hash: NXEmu
-         downloads the author's file and installs it in one click. Only zip archives for now.</p>
-      <div class="grid">
-        <div><label>Game title ID</label><input name="title" list="titles" placeholder="0100F2C0115B6000"></div>
-        <div><label>Game name <small>(new games only)</small></label><input name="game"></div>
-        <div><label>Mod name</label><input name="name" placeholder="Traduction française"></div>
-        <div><label>Kind</label><select name="kind"><option value="translation">Translation</option>
-          <option value="mod">Mod (romfs files)</option><option value="patch">Patch</option><option value="cheat">Cheats</option></select></div>
-        <div class="wide"><label>Archive URL <small>(a release file, https)</small></label><input name="url" placeholder="https://github.com/author/mod/releases/download/v1.0/mod.zip"></div>
-        <div class="wide"><label>Archive file <small>(optional: pick your copy and the page computes its size and SHA-256 locally)</small></label><input name="file" type="file" accept=".zip"></div>
-        <div><label>SHA-256</label><input name="sha256"></div>
-        <div><label>Size in bytes</label><input name="size" inputmode="numeric"></div>
-        <div><label>Folder in the archive <small>(the one holding romfs/ or exefs/)</small></label><input name="root" placeholder="atmosphere/contents/0100F2C0115B6000"></div>
-        <div><label>Languages <small>(translations: fr, de...)</small></label><input name="languages" placeholder="fr"></div>
-        <div><label>Game versions supported <small>(comma separated, empty if unknown)</small></label><input name="versions" placeholder="1.0.0, 1.2.1"></div>
-        <div><label>Author</label><input name="author"></div>
-        <div class="wide"><label>Homepage</label><input name="homepage" placeholder="https://github.com/author/mod"></div>
-        <div class="wide"><label>Description</label><input name="description"></div>
-        <div><label>License <small>(as stated by the author)</small></label><input name="license" placeholder="GPL-2.0"></div>
-        <div><label>Or the author's permission <small>(where they agreed)</small></label><input name="permission"></div>
+        <h2 data-msg="link_mod">Link a mod hosted by its author</h2>
+        <p data-msg="external_intro">A translation or a graphics pack published elsewhere. NXDB keeps only the link and the archive's hash: NXEmu
+           downloads the author's file and installs it in one click. Only zip archives for now.</p>
+        <div class="grid">
+          <div><label data-msg="title_id">Game title ID</label><input name="title" list="titles" placeholder="0100F2C0115B6000"></div>
+          <div><label><span data-msg="game_name">Game name</span> <small data-msg="new_games">(new games only)</small></label><input name="game"></div>
+          <div><label data-msg="mod_name">Mod name</label><input name="name" placeholder="Traduction française"></div>
+          <div><label data-msg="kind">Kind</label><select name="kind"><option value="translation" data-msg="translation">Translation</option>
+            <option value="mod" data-msg="mod">Mod (romfs files)</option><option value="patch" data-msg="patch">Patch</option><option value="cheat" data-msg="cheat">Cheats</option></select></div>
+          <div class="wide"><label><span data-msg="archive_url">Archive URL</span> <small data-msg="https_file">(a release file, https)</small></label><input name="url" placeholder="https://github.com/author/mod/releases/download/v1.0/mod.zip"></div>
+          <div class="wide"><label><span data-msg="archive_file">Archive file</span> <small data-msg="archive_hint">(optional: pick your copy and the page computes its size and SHA-256 locally)</small></label><input name="file" type="file" accept=".zip"></div>
+          <div><label>SHA-256</label><input name="sha256"></div>
+          <div><label data-msg="size_bytes">Size in bytes</label><input name="size" inputmode="numeric"></div>
+          <div><label><span data-msg="root">Folder in the archive</span> <small data-msg="root_hint">(the one holding romfs/ or exefs/)</small></label><input name="root" placeholder="atmosphere/contents/0100F2C0115B6000"></div>
+          <div><label><span data-msg="languages">Languages</span> <small data-msg="language_hint">(translations: fr, de...)</small></label><input name="languages" placeholder="fr"></div>
+          <div><label><span data-msg="supported_versions">Game versions supported</span> <small data-msg="version_hint">(comma separated, empty if unknown)</small></label><input name="versions" placeholder="1.0.0, 1.2.1"></div>
+          <div><label data-msg="author">Author</label><input name="author"></div>
+          <div class="wide"><label data-msg="homepage">Homepage</label><input name="homepage" placeholder="https://github.com/author/mod"></div>
+          <div class="wide"><label data-msg="description">Description</label><input name="description"></div>
+          <div><label><span data-msg="license">License</span> <small data-msg="license_hint">(as stated by the author)</small></label><input name="license" placeholder="GPL-2.0"></div>
+          <div><label><span data-msg="permission">Or the author's permission</span> <small data-msg="permission_hint">(where they agreed)</small></label><input name="permission"></div>
+        </div>
       </div>
-    </div>
 
-    <div class="panel form" data-form="report" hidden>
-      <h2>Report a problem</h2>
-      <p>A mod or shader pack that does not work, a wrong version, a dead link.</p>
-      <div class="grid">
-        <div><label>Game title ID</label><input name="title" list="titles"></div>
-        <div><label>Mod or pack</label><input name="item"></div>
-        <div><label>Game version</label><input name="version" placeholder="1.2.1"></div>
-        <div><label>NXEmu version</label><input name="nxemu"></div>
-        <div class="wide"><label>What happens</label><textarea name="text" rows="4"></textarea></div>
+      <div class="panel form" data-form="report" hidden>
+        <h2 data-msg="report">Report a problem</h2>
+        <p data-msg="report_intro">A mod or shader pack that does not work, a wrong version, a dead link.</p>
+        <div class="grid">
+          <div><label data-msg="title_id">Game title ID</label><input name="title" list="titles"></div>
+          <div><label data-msg="item">Mod or pack</label><input name="item"></div>
+          <div><label data-msg="version">Game version</label><input name="version" placeholder="1.2.1"></div>
+          <div><label data-msg="nxemu_version">NXEmu version</label><input name="nxemu"></div>
+          <div class="wide"><label data-msg="problem">What happens</label><textarea name="text" rows="4"></textarea></div>
+        </div>
       </div>
-    </div>
 
-    <div class="panel form" data-form="request" hidden>
-      <h2>Request a game or a mod</h2>
-      <p>A game that needs a fix, a shader pack, or a mod you would like to see listed.</p>
-      <div class="grid">
-        <div><label>Game title ID</label><input name="title" list="titles"></div>
-        <div><label>Game name</label><input name="game"></div>
-        <div class="wide"><label>Request</label><textarea name="text" rows="4"></textarea></div>
+      <div class="panel form" data-form="request" hidden>
+        <h2 data-msg="request">Request a game or a mod</h2>
+        <p data-msg="request_intro">A game that needs a fix, a shader pack, or a mod you would like to see listed.</p>
+        <div class="grid">
+          <div><label data-msg="title_id">Game title ID</label><input name="title" list="titles"></div>
+          <div><label data-msg="game_name">Game name</label><input name="game"></div>
+          <div class="wide"><label data-msg="request_label">Request</label><textarea name="text" rows="4"></textarea></div>
+        </div>
       </div>
-    </div>
 
-    <div class="panel">
-      <h2>Issue</h2>
+      <div class="panel form" data-form="overview" hidden>
+        <h2 data-msg="overview_form">Complete a game's overview</h2>
+        <p data-msg="overview_intro">Synopsis, details, playtime and ratings shown on the game's page. Each section needs a source.</p>
+        <div class="grid">
+          <div><label data-msg="title_id">Game title ID</label><input name="title" list="titles" placeholder="0100F2C0115B6000"></div>
+          <div><label><span data-msg="game_name">Game name</span> <small data-msg="new_games">(new games only)</small></label><input name="game"></div>
+        </div>
+        <fieldset class="section"><legend data-msg="description">Description</legend><div class="grid">
+          <div><label data-msg="text_language">Text language</label><select name="text_lang" class="language-choice"></select></div>
+          <div><label><span data-msg="localized_title">Title in this language</span></label><input name="loc_title"></div>
+          <div class="wide"><label><span data-msg="synopsis">Synopsis</span></label><textarea name="synopsis" rows="4"></textarea></div>
+          <div class="wide"><label><span data-msg="notes">Note</span></label><input name="notes"></div>
+        </div></fieldset>
+        <fieldset class="section"><legend data-msg="game_details">Game details</legend><div class="grid">
+          <div><label><span data-msg="developer">Developer</span></label><input name="developer"></div>
+          <div><label><span data-msg="publisher">Publisher</span></label><input name="publisher"></div>
+          <div><label><span data-msg="release_date">Release date</span></label><input name="release" placeholder="2023-05-12"></div>
+          <div><label data-msg="genre">Genre</label><div class="checks" id="genre-checks"></div></div>
+          <div class="wide"><label><span data-msg="source_url">Source</span> <small data-msg="source_hint">(the page that states it, https)</small></label><input name="facts_source" placeholder="https://"></div>
+        </div></fieldset>
+        <fieldset class="section"><legend data-msg="player_modes">Player modes</legend><div class="grid four">
+          <div><label data-msg="mode_solo">Single-player</label><select name="solo"><option value="" data-msg="unknown">Unknown</option><option value="true" data-msg="yes">Yes</option><option value="false" data-msg="no">No</option></select></div><div><label data-msg="mode_local_same_system">Local · same console</label><select name="local_same_system"><option value="" data-msg="unknown">Unknown</option><option value="true" data-msg="yes">Yes</option><option value="false" data-msg="no">No</option></select></div>
+          <div><label data-msg="mode_local_wireless">Local · wireless</label><select name="local_wireless"><option value="" data-msg="unknown">Unknown</option><option value="true" data-msg="yes">Yes</option><option value="false" data-msg="no">No</option></select></div><div><label data-msg="mode_online">Online multiplayer</label><select name="online"><option value="" data-msg="unknown">Unknown</option><option value="true" data-msg="yes">Yes</option><option value="false" data-msg="no">No</option></select></div>
+          <div class="wide"><label><span data-msg="source_url">Source</span> <small data-msg="source_hint">(the page that states it, https)</small></label><input name="modes_source" placeholder="https://"></div>
+        </div></fieldset>
+        <fieldset class="section"><legend data-msg="languages">Languages</legend><div class="grid">
+          <div><label><span data-msg="language_text">Text languages</span> <small data-msg="codes_hint">(codes, e.g. en, fr, ja)</small></label><input name="text_codes" placeholder="en, fr, de, ja"></div>
+          <div><label><span data-msg="language_voice">Voice languages</span> <small data-msg="codes_hint">(codes, e.g. en, fr, ja)</small></label><input name="voice_codes" placeholder="ja, en"></div>
+          <div class="wide"><label><span data-msg="source_url">Source</span> <small data-msg="source_hint">(the page that states it, https)</small></label><input name="languages_source" placeholder="https://"></div>
+        </div></fieldset>
+        <fieldset class="section"><legend data-msg="playtime">Playtime</legend><div class="grid four">
+          <div><label><span data-msg="provider">Provider</span></label><input name="provider" placeholder="HowLongToBeat"></div>
+          <div><label><span data-msg="main_story">Main story</span> <small data-msg="hours_hint">(hours)</small></label><input name="main_story" inputmode="decimal"></div>
+          <div><label><span data-msg="main_and_extras">Story and side content</span> <small data-msg="hours_hint">(hours)</small></label><input name="main_and_extras" inputmode="decimal"></div>
+          <div><label><span data-msg="completionist">100% completion</span> <small data-msg="hours_hint">(hours)</small></label><input name="completionist" inputmode="decimal"></div>
+          <div class="wide"><label><span data-msg="source_url">Source</span> <small data-msg="source_hint">(the page that states it, https)</small></label><input name="playtime_source" placeholder="https://"></div>
+        </div></fieldset>
+        <fieldset class="section"><legend data-msg="critic_score">Critic score</legend><div class="grid three">
+          <div><label><span data-msg="provider">Provider</span></label><input name="rating_provider" placeholder="Metacritic (Switch)"></div>
+          <div><label><span data-msg="score">Score</span></label><input name="score" placeholder="96" inputmode="decimal"></div>
+          <div><label><span data-msg="scale">Out of</span></label><input name="scale" placeholder="100" inputmode="decimal"></div>
+          <div class="wide"><label><span data-msg="source_url">Source</span> <small data-msg="source_hint">(the page that states it, https)</small></label><input name="rating_source" placeholder="https://"></div>
+        </div></fieldset>
+        <fieldset class="section"><legend data-msg="age_ratings">Age ratings</legend><div class="grid">
+          <div><label data-msg="rating_system">System</label><select name="age_system"><option></option><option>PEGI</option><option>ESRB</option>
+            <option>CERO</option><option>USK</option><option>ACB</option><option>GRAC</option><option>ClassInd</option></select></div>
+          <div><label><span data-msg="rating">Rating</span></label><input name="age_rating" placeholder="12"></div>
+          <div class="wide"><label><span data-msg="source_url">Source</span> <small data-msg="source_hint">(the page that states it, https)</small></label><input name="age_source" placeholder="https://"></div>
+        </div></fieldset>
+        <fieldset class="section"><legend data-msg="videos">Videos</legend><div class="grid">
+          <div><label><span data-msg="video_trailer">Official trailer</span> <small data-msg="youtube_hint">(YouTube link)</small></label><input name="trailer" placeholder="https://www.youtube.com/watch?v=…"></div>
+          <div><label><span data-msg="video_gameplay">Gameplay video</span> <small data-msg="youtube_hint">(YouTube link)</small></label><input name="gameplay" placeholder="https://www.youtube.com/watch?v=…"></div>
+        </div></fieldset>
+        <fieldset class="section"><legend data-msg="render_profile">Rendering profile</legend><div class="grid">
+          <div><label><span data-msg="render_engine">Game engine</span></label><input name="engine"></div>
+          <div><label><span data-msg="render_target_fps">Frame-rate target</span></label><input name="target_fps" placeholder="30" inputmode="numeric"></div>
+          <div><label><span data-msg="render_docked_resolution">Internal resolution (TV)</span></label><input name="docked_resolution" placeholder="1600×900"></div>
+          <div><label><span data-msg="render_handheld_resolution">Internal resolution (handheld)</span></label><input name="handheld_resolution" placeholder="1280×720"></div>
+          <div class="wide"><label><span data-msg="source_url">Source</span> <small data-msg="source_hint">(the page that states it, https)</small></label><input name="render_source" placeholder="https://"></div>
+        </div></fieldset>
+      </div>
+      </div>
+      <aside class="panel issue-panel">
+      <h2 data-msg="issue">Issue</h2>
       <p id="where"></p>
       <pre id="output"></pre>
       <div class="actions">
-        <button class="btn primary" id="open">Open the issue on GitHub</button>
-        <button class="btn" id="copy">Copy</button>
+        <button class="btn primary" id="open" data-msg="open_issue">Open the issue on GitHub</button>
+        <button class="btn" id="copy" data-msg="copy">Copy</button>
         <span class="error" id="problems"></span>
       </div>
-      <p class="hint">Writing the files yourself? See the <a id="readme">README</a>: add the JSON to the path above and run
+      <p class="hint"><span data-msg="readme_hint">For manual entries, see</span> <a id="readme">README</a> ·
         <code>python tools/nxdb_build.py external --write</code>.</p>
+    </aside>
     </div>
   </section>
 </main>
 <footer id="footer"></footer>
 <datalist id="titles"></datalist>
 
+<script src="/*NXDB_EN*/"></script>
 <script>
 const DB = /*NXDB*/null;
 const $ = (s, e = document) => e.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
 const repo = 'https://github.com/' + DB.repo;
-const lang = (navigator.language || 'en').slice(0, 2);
-const KIND = {patch: 'Patch', cheat: 'Cheats', mod: 'Mod', translation: 'Translation', shader: 'Shader pack'};
-const size = n => n >= 1 << 30 ? (n / (1 << 30)).toFixed(1) + ' GB' : n >= 1 << 20 ? (n / (1 << 20)).toFixed(1) + ' MB' : Math.max(1, Math.round(n / 1024)) + ' KB';
-const label = l => typeof l === 'string' ? l : l?.[lang] || l?.en || Object.values(l || {})[0] || '';
+let lang = 'en';
+const {languages, languageFiles} = DB;
+const localeText = window.NXDB_TEXT || {};
+const tr = (key, vars = {}) => (localeText[lang]?.[key] || localeText.en?.[key] || '')
+  .replace(/\{(\w+)\}/g, (_, name) => vars[name] ?? '');
+const number = (n, options = {}) => new Intl.NumberFormat(lang, options).format(n);
+function size(n) {
+  const [value, unit] = n >= 2 ** 30 ? [n / 2 ** 30, 'gigabyte'] : n >= 2 ** 20 ? [n / 2 ** 20, 'megabyte'] : [Math.max(1, Math.round(n / 1024)), 'kilobyte'];
+  return number(value, {maximumFractionDigits: 1, style: 'unit', unit, unitDisplay: 'short'});
+}
+const label = (l, code = lang) => typeof l === 'string' ? l : l?.[code] || l?.en || '';
+const displayName = g => label(g.titles) || g.name;
 
 // --- Browse ---------------------------------------------------------------------------------------------------------
 let filter = 'all';
 const versionsOf = item => [...new Set([...(item.versions || []), ...item.builds.map(b => b[1]).filter(Boolean)])];
 function versionsHtml(v) {
-  return v.length ? `<span class="versions">Game ${v.length > 1 ? 'versions' : 'version'} ${v.map(x => `<span>${esc(x)}</span>`).join('')}</span>`
-                  : '<span>Game version not stated</span>';
+  return v.length ? `<span class="versions">${esc(tr(v.length > 1 ? 'versions' : 'version'))} ${v.map(x => `<span>${esc(x)}</span>`).join('')}</span>`
+                  : '';
+}
+const ICONS = {
+  patch: '<path d="M7 3H4v3m9-3h3v3M4 13v3h3m9-3v3h-3M7 9h6m-3-3v6"/>',
+  mod: '<path d="m10 3 6 3.5v7L10 17l-6-3.5v-7L10 3Z M4 6.5l6 3.5 6-3.5M10 10v7"/>',
+  cheat: '<path d="m11 2-7 9h5l-1 7 8-10h-5l1-6"/>',
+  translation: '<path d="M3 5h10M8 3v2m3 0c-.5 4-3 7-7 9m2-7c1 2 3 4 5 5m1 5 3-7 3 7m-5-2h4"/>',
+  shader: '<path d="m10 2 1.8 5.2L17 9l-5.2 1.8L10 16l-1.8-5.2L3 9l5.2-1.8L10 2Zm6 11v4m-2-2h4"/>',
+  play: '<path d="M7 4v12l9-6-9-6Z"/>',
+  author: '<circle cx="10" cy="6" r="3"/><path d="M4 16v-1a6 6 0 0 1 12 0v1"/>',
+  link: '<path d="M8.5 11.5a3.5 3.5 0 0 0 5 0l2.5-2.5a3.5 3.5 0 0 0-5-5L10 5m1.5 3.5a3.5 3.5 0 0 0-5 0L4 11a3.5 3.5 0 0 0 5 5l1-1"/>',
+  info: '<circle cx="10" cy="10" r="7.5"/><path d="M10 9v5m0-7.5v.5"/>',
+  flag: '<path d="M5 17V3m0 1h9l-2 3.5 2 3.5H5"/>',
+  plus: '<circle cx="10" cy="10" r="7.5"/><path d="M10 6.5v7m-3.5-3.5h7"/>',
+  license: '<path d="M10 2 4 5v4c0 3.5 2 6 6 8 4-2 6-4.5 6-8V5l-6-3Z M7.5 9.5l1.5 1.5 3.5-3.5"/>'
+};
+function icon(kind, size = 17) {
+  return `<svg width="${size}" height="${size}" viewBox="0 0 20 20" fill="none" stroke="currentColor"
+    stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[kind]}</svg>`;
+}
+const nlibMedia = (title, asset) => `https://api.nlib.cc/nx/${title}/${asset}`;
+function gameCover(title) {
+  return `<span class="game-cover" aria-hidden="true">${icon('mod')}
+    <img src="${nlibMedia(title, 'icon/80')}" alt="" width="44" height="44" loading="lazy" decoding="async" referrerpolicy="no-referrer"></span>`;
+}
+function loadGameBanner(game) {
+  if (!game.open) return;
+  const banner = game.querySelector('.game-overview:not([hidden]) .game-banner[data-src]');
+  if (!banner) return;
+  banner.src = banner.dataset.src;
+  delete banner.dataset.src;
+}
+$('#games').addEventListener('error', event => {
+  if (event.target.matches?.('.game-cover img, .game-banner')) event.target.hidden = true;
+}, true);
+function addonHtml({name, kind, description, author, license, licenseUrl, details, links}) {
+  const authorText = author ? `<span class="addon-author">${icon('author', 13)}${esc(author)}</span>` : '';
+  let licenseMark = '';
+  if (license === 'permission' || license === 'none') {
+    licenseMark = `<span>${esc(tr(license === 'permission' ? 'with_permission' : 'no_license'))}</span>`;
+  } else if (license) {
+    const title = esc(tr('license') + ' · ' + license);
+    const mark = `${icon('license', 12)}${esc(license)}`;
+    licenseMark = licenseUrl ? `<a class="license-mark" title="${title}" href="${esc(licenseUrl)}">${mark}</a>`
+                             : `<span class="license-mark" title="${title}">${mark}</span>`;
+  }
+  return `<article class="addon-card" data-kind="${kind}">
+    <div class="addon-main"><div class="addon-head"><span class="addon-icon">${icon(kind)}</span>
+      <div><small>${esc(tr(kind))}</small><h3 class="addon-title">${esc(name)}</h3></div></div>
+      ${description ? `<p class="addon-desc">${esc(description)}</p>` : ''}
+      ${details ? `<div class="meta">${details}</div>` : ''}
+    </div>
+    <div class="addon-footer">${authorText}${licenseMark}<div class="addon-links">${links}</div></div></article>`;
 }
 function modHtml(game, m) {
+  const description = label(game.metadata.addon_descriptions?.[m.name]) || label(m.description);
   const params = m.params.map(p => {
     const l = m.labels?.[p.name];
-    return `${esc(label(l?.label) || p.name)}${l?.unit ? ' (' + esc(l.unit) + ')' : ''}: ${p.values.map(esc).join(' / ')}${p.live ? ' · live' : ''}`;
+    return `<span>${esc(label(l?.label) || p.name)}${l?.unit ? ' (' + esc(l.unit) + ')' : ''}: ${p.values.map(esc).join(' / ')}${p.live ? ' · ' + esc(tr('live')) : ''}</span>`;
   });
-  return `<div class="item"><div class="head"><span class="title">${esc(m.name)}</span><span class="tag kind">${KIND[m.kind]}</span>
-    ${m.category === 'fix' ? '<span class="tag" title="NXEmu installs and turns it on by itself">bug fix · automatic</span>' : m.enabled_by_default ? '' : '<span class="tag">off by default</span>'}</div>
-    ${m.description ? `<p>${esc(m.description)}</p>` : ''}
-    <div class="meta">${versionsHtml(versionsOf(m))}${params.map(p => `<span>${p}</span>`).join('')}
-    ${m.author ? `<span>by ${esc(m.author)}</span>` : ''}<span>${licenseText(m.license)}</span>
-    <a href="${repo}/tree/main/games/${encodeURIComponent(game.folder)}/mods/${encodeURIComponent(m.folder)}">Files</a></div></div>`;
+  const path = `games/${encodeURIComponent(game.folder)}/mods/${encodeURIComponent(m.folder)}`;
+  return addonHtml({...m, description, licenseUrl: m.has_license_file ? `${repo}/blob/main/${path}/LICENSE` : '',
+    details: versionsHtml(versionsOf(m)) + params.join(''), links: `<a href="${repo}/tree/main/${path}">${esc(tr('files'))}</a>`});
 }
-// "permission": the author agreed to NXDB; "none": the author states no license, NXDB only links to their file
-function licenseText(license) {
-  if (license === 'permission') return 'With the author\'s permission';
-  if (license === 'none' || !license) return 'No license stated by the author';
-  return esc(license);
-}
-function externalHtml(e) {
-  return `<div class="item"><div class="head"><span class="title">${esc(e.name)}</span><span class="tag kind">${KIND[e.kind]}</span>
-    ${e.languages.map(l => `<span class="tag lang">${esc(l)}</span>`).join('')}<span class="tag">hosted by the author</span></div>
-    ${e.description ? `<p>${esc(e.description)}</p>` : ''}
-    <div class="meta">${versionsHtml(versionsOf(e))}<span>${size(e.size)}</span>
-    ${e.author ? `<span>by ${esc(e.author)}</span>` : ''}<span>${licenseText(e.license)}</span><a href="${esc(e.homepage)}">Homepage</a></div></div>`;
+function externalHtml(game, e) {
+  const description = label(game.metadata.addon_descriptions?.[e.name]) || label(e.description);
+  const langs = e.languages.map(l => `<span class="tag lang">${esc(l)}</span>`).join('');
+  return addonHtml({...e, description, details: versionsHtml(versionsOf(e)) + langs + `<span>${size(e.size)}</span>`,
+    links: `<a href="${esc(e.homepage)}">${esc(tr('homepage'))}</a>`});
 }
 function shaderHtml(s) {
-  return `<div class="item"><div class="head"><span class="title">Shader pack</span><span class="tag kind">${KIND.shader}</span></div>
-    <div class="meta">${versionsHtml(s.versions)}<span>${size(s.size)}</span><span>Downloaded by NXEmu: the pack of the installed version, or the nearest one</span>
-    <a href="${esc(s.url)}">Download</a>${s.recipes ? `<a href="${esc(s.recipes)}">Recipes</a>` : ''}</div></div>`;
+  return addonHtml({...s, name: tr('shader'), kind: 'shader', description: label(s.description) || tr('shader_hint'),
+    details: versionsHtml(s.versions) + `<span>${size(s.size)}</span>`,
+    links: `<a href="${esc(s.url)}">${esc(tr('download'))}</a>${s.recipes ? `<a href="${esc(s.recipes)}">${esc(tr('recipes'))}</a>` : ''}`});
 }
-function entries(g) {
-  return [...g.mods.map(m => [m.kind, m.name, modHtml(g, m)]), ...g.external.map(e => [e.kind, e.name, externalHtml(e)]),
-          ...g.shaders.map(s => ['shader', 'shader ' + s.versions.join(' '), shaderHtml(s)])];
+function playerModesHtml(modes, source) {
+  if (!modes) return '';
+  const rows = [];
+  const addMode = (mode, value) => {
+    if (value === undefined) return;
+    const display = Array.isArray(value)
+      ? tr('player_count', {count: value[0] === value[1] ? number(value[0]) : value.map(n => number(n)).join('–')})
+      : tr(value ? 'yes' : 'no');
+    rows.push(`<div data-mode="${mode}"><dt>${esc(tr('mode_' + mode))}</dt><dd>${esc(display)}</dd></div>`);
+  };
+  addMode('solo', modes.solo);
+  if (modes.local_same_system === false && modes.local_wireless === false) {
+    addMode('local', false);
+  } else {
+    addMode('local_same_system', modes.local_same_system);
+    addMode('local_wireless', modes.local_wireless);
+  }
+  addMode('online', modes.online);
+  return `<section class="overview-section player-modes"><h3 class="with-source">${esc(tr('player_modes'))}
+    <a href="${esc(source)}">${esc(tr('source'))}</a></h3><dl class="game-facts">${rows.join('')}</dl></section>`;
 }
-function renderGames() {
-  const q = $('#search').value.trim().toLowerCase();
-  const html = DB.games.map(g => {
-    const gameHit = !q || g.name.toLowerCase().includes(q) || g.title.toLowerCase().includes(q);
-    const shown = entries(g).filter(([kind, name]) => (filter === 'all' || kind === filter) && (gameHit || name.toLowerCase().includes(q)));
-    if (!shown.length) return '';
-    return `<details class="game" ${q || DB.games.length < 4 ? 'open' : ''}><summary><span class="name">${esc(g.name)}</span>
-      <span class="tid">${g.title}</span><span class="count">${shown.length}</span></summary>
-      <div class="items">${shown.map(e => e[2]).join('')}</div></details>`;
+function gameInfoHtml(game, all) {
+  const {metadata} = game;
+  const sourceUrl = ref => metadata.sources?.[ref] || ref;
+  const coverage = Object.entries(FILTERS).filter(([kind]) => kind !== 'all').map(([kind, key]) => {
+    const count = all.filter(entry => entry.kind === kind).length;
+    return count ? `<div><dt>${esc(tr(key))}</dt><dd>${number(count)}</dd></div>` : '';
   }).join('');
-  $('#games').innerHTML = html || '<p class="empty">Nothing found. <a href="#" data-goto="request">Request it</a>.</p>';
+  const versions = [...new Set(all.flatMap(entry => entry.versions))]
+    .sort((a, b) => a.localeCompare(b, lang, {numeric: true}));
+
+  const facts = (metadata.facts || []).map(f => `<div><dt>${esc(label(f.label))}</dt>
+    <dd><a href="${esc(sourceUrl(f.source))}">${esc(label(f.value))}</a></dd></div>`);
+  const languageNames = new Intl.DisplayNames(lang, {type: 'language'});
+  const listNames = new Intl.ListFormat(lang);
+  if (metadata.genres) {
+    const genres = listNames.format(metadata.genres.ids.map(id => tr('genre_' + id)));
+    facts.unshift(`<div class="game-genres"><dt>${esc(tr('genre'))}</dt>
+      <dd><a href="${esc(sourceUrl(metadata.genres.source))}">${esc(genres)}</a></dd></div>`);
+  }
+  const gameLanguages = Object.entries(metadata.languages || {}).map(([kind, entry]) => {
+    const names = listNames.format(entry.codes.map(code => languageNames.of(code)));
+    return `<div><dt>${esc(tr('language_' + kind))}</dt>
+      <dd><a href="${esc(sourceUrl(entry.source))}">${esc(names)}</a></dd></div>`;
+  });
+  const ratings = (metadata.ratings || []).map(rating => `<a class="score" href="${esc(sourceUrl(rating.source))}"
+    style="--score-fill: ${(rating.score / rating.scale) * 100}%">
+    <span class="score-value">${number(rating.score)}<small>/${number(rating.scale)}</small></span>
+    <span class="score-provider">${esc(rating.provider)}</span><span class="score-arrow" aria-hidden="true">↗</span></a>`);
+  const ageRatings = (metadata.age_ratings || []).map(({system, rating, source}) => {
+    const name = esc(`${system} ${rating}`);
+    const logo = DB.ageLogos[`${system}:${rating}`];
+    return `<a href="${esc(sourceUrl(source))}" title="${name}">${logo ? `<img src="${esc(logo)}" alt="${name}">` : name}</a>`;
+  });
+  const videoLinks = ['trailer', 'gameplay'].flatMap(kind => {
+    const id = metadata.videos?.[kind];
+    return id ? [`<a href="https://www.youtube.com/watch?v=${id}" target="_blank" rel="noopener noreferrer">
+      ${icon('play', 12)}${esc(tr('video_' + kind))}</a>`] : [];
+  });
+  const datasets = metadata.playtimes || [];
+  const providerLink = dataset => dataset.provider === 'HowLongToBeat'
+    ? `<a href="${esc(sourceUrl(dataset.provider_url || dataset.source))}" title="HowLongToBeat"><img class="provider-logo" src="${esc(DB.hltbLogo)}" alt="HowLongToBeat" width="16" height="16"></a>`
+    : `<a href="${esc(sourceUrl(dataset.provider_url || dataset.source))}">${esc(dataset.provider)}</a>`;
+  const providers = [...new Map(datasets.map(dataset => [dataset.provider, dataset])).values()].map(providerLink);
+  const playtimes = datasets.flatMap(dataset => Object.entries(dataset.estimates).map(([category, minutes]) => {
+    const duration = number(minutes / 60, {maximumFractionDigits: 1, style: 'unit', unit: 'hour', unitDisplay: 'short'});
+    return `<div><dt>${esc(tr(category))}</dt><dd><a href="${esc(sourceUrl(dataset.source))}">≈ ${esc(duration)}</a></dd></div>`;
+  }));
+  const renderProfile = Object.entries(metadata.render_profile || {}).map(([key, {value, source}]) => {
+    const display = key === 'pixel_art' ? tr(value ? 'yes' : 'no') : key === 'target_fps' ? `${number(value)} FPS` : label(value);
+    return `<div><dt>${esc(tr('render_' + key))}</dt><dd><a href="${esc(sourceUrl(source))}">${esc(display)}</a></dd></div>`;
+  });
+  return `<div class="game-info">
+    <div class="overview-intro">
+      <img class="game-banner" data-src="${nlibMedia(game.title, 'banner/360p')}" alt="" width="640" height="360"
+        loading="lazy" decoding="async" referrerpolicy="no-referrer">
+      ${metadata.description || videoLinks.length ? `<div class="overview-summary">
+        ${metadata.description ? `<p class="game-synopsis">${esc(label(metadata.description))}</p>` : ''}
+        ${videoLinks.length ? `<div class="game-videos">${videoLinks.join('')}</div>` : ''}</div>` : ''}
+      ${ratings.length ? `<div class="ratings">${ratings.join('')}</div>` : ''}</div>
+    ${playtimes.length ? `<section class="overview-section"><h3>${esc(tr('playtime'))}
+      <span class="playtime-attribution">(${esc(tr('provided_by'))} ${providers.join(', ')})</span></h3>
+      <dl class="playtimes">${playtimes.join('')}</dl></section>` : ''}
+    ${facts.length || gameLanguages.length ? `<div class="overview-details">
+      ${facts.length ? `<section class="overview-section"><h3>${esc(tr('game_details'))}</h3><dl class="game-facts">${facts.join('')}</dl></section>` : ''}
+      ${gameLanguages.length ? `<section class="overview-section"><h3>${esc(tr('languages'))}</h3><dl class="game-languages">${gameLanguages.join('')}</dl></section>` : ''}
+      </div>` : ''}
+    ${playerModesHtml(metadata.player_modes, sourceUrl(metadata.player_modes?.source))}
+    ${!metadata.facts?.length && coverage ? `<dl class="overview-coverage">${coverage}</dl>${versions.length ? `<div class="meta">${versionsHtml(versions)}</div>` : ''}` : ''}
+    ${metadata.notes ? `<p class="game-note">${esc(label(metadata.notes))}</p>` : ''}
+    ${renderProfile.length ? `<section class="overview-section render-profile"><h3>${esc(tr('render_profile'))}</h3>
+      <dl class="game-facts">${renderProfile.join('')}</dl></section>` : ''}
+    ${ageRatings.length ? `<div class="age-ratings"><span>${esc(tr('age_ratings'))}</span>${ageRatings.join('')}</div>` : ''}</div>`;
 }
-const FILTERS = [['all', 'All'], ['patch', 'Patches'], ['cheat', 'Cheats'], ['mod', 'Mods'], ['translation', 'Translations'], ['shader', 'Shader packs']];
-$('#filters').innerHTML = FILTERS.map(([k, t]) => `<button class="chip" data-filter="${k}" aria-pressed="${k === 'all'}">${t}</button>`).join('');
+function resourceHtml(game, r) {
+  const buildIds = (r.build_ids || []).map(id => `<code>${esc(id)}</code>`).join('');
+  return addonHtml({...r, description: label(game.metadata.addon_descriptions?.[r.name]) || label(r.description),
+    details: versionsHtml(r.versions || []) + buildIds,
+    links: `<a href="${esc(r.url)}">${esc(tr('source'))}</a>`});
+}
+function detailEntries(g) {
+  return [
+    ...g.mods.map(m => ({kind: m.kind, name: m.name, versions: versionsOf(m), render: () => modHtml(g, m)})),
+    ...g.external.map(e => ({kind: e.kind, name: e.name, versions: versionsOf(e), render: () => externalHtml(g, e)})),
+    ...g.shaders.map(s => ({kind: 'shader', name: tr('shader'), versions: s.versions, render: () => shaderHtml(s)})),
+    ...g.resources.map(r => ({kind: r.kind, name: r.name, versions: r.versions || [], render: () => resourceHtml(g, r)}))
+  ];
+}
+const FILTERS = {all: 'all', patch: 'patches', cheat: 'cheat', mod: 'mods', translation: 'translations', shader: 'shaders'};
+const gameViews = new Map();
+const gameFilters = new Map();
+const PAGE_SIZE = 40;
+let visibleGames = PAGE_SIZE;
+let query = '';
+const gameByTitle = new Map(DB.games.map(g => [g.title, g]));
+const details = new Map();
+function loadDetail(g) {
+  if (!details.has(g.title)) {
+    details.set(g.title, fetch(g.detail).then(r => r.ok ? r.json() : Promise.reject(new Error(r.statusText)))
+      .then(detail => ({...g, ...detail}), error => { details.delete(g.title); throw error; }));
+  }
+  return details.get(g.title);
+}
+// What the search box and the kind filter keep of a game, from the list alone (no detail needed).
+function gameHits(g, q) {
+  const genres = (g.genres || []).map(id => tr('genre_' + id));
+  return [displayName(g), g.name, g.title, g.keywords || '', ...genres].some(value => value.toLowerCase().includes(q));
+}
+const entryShown = (kind, name, versions, gameHit, q) => (filter === 'all' || kind === filter) &&
+  (gameHit || [name || tr('shader'), ...versions].some(value => value.toLowerCase().includes(q)));
+function applyGameFilter(game, kind) {
+  for (const chip of game.querySelectorAll('button[data-addon-filter]')) {
+    chip.setAttribute('aria-pressed', chip.dataset.addonFilter === kind);
+  }
+  for (const card of game.querySelectorAll('.addon-card')) {
+    card.hidden = kind !== 'all' && card.dataset.kind !== kind;
+  }
+}
+function kindBadges(shown) {
+  return Object.keys(FILTERS).filter(kind => kind !== 'all').map(kind => {
+    const count = shown.filter(([k]) => k === kind).length;
+    return count ? `<span class="kind-badge" data-kind="${kind}" title="${esc(tr(FILTERS[kind]))}">${icon(kind, 13)}${number(count)}</span>` : '';
+  }).join('');
+}
+function gameBodyHtml(g, gameHit) {
+  const all = detailEntries(g);
+  const shown = all.filter(({kind, name, versions}) => entryShown(kind, name, versions, gameHit, query));
+  const hasInfo = filter === 'all' && gameHit;
+  const overview = hasInfo && (gameViews.get(g.title) === 'overview' || !shown.length);
+  const kinds = Object.keys(FILTERS).filter(kind => shown.some(entry => entry.kind === kind));
+  const localFilter = filter === 'all' && kinds.length > 1
+    ? `<div class="chips addon-filters" role="group" aria-label="${esc(tr('addons'))}">
+      ${['all', ...kinds].map(kind => `<button type="button" class="chip" data-addon-filter="${kind}"
+        aria-pressed="${kind === 'all'}">${esc(tr(FILTERS[kind]))}</button>`).join('')}</div>` : '';
+  const tabs = hasInfo ? `<div class="game-views" role="group" aria-label="${esc(displayName(g))}">
+      <button type="button" data-game-view="addons" aria-pressed="${!overview}" aria-controls="${g.title}-addons">${esc(tr('addons'))}</button>
+      <button type="button" data-game-view="overview" aria-pressed="${overview}" aria-controls="${g.title}-overview">${esc(tr('overview'))}</button>
+    </div>` : '';
+  return `${tabs}
+    ${hasInfo ? `<div id="${g.title}-overview" class="game-overview" ${overview ? '' : 'hidden'}>${gameInfoHtml(g, all)}</div>` : ''}
+    <div id="${g.title}-addons" class="items" ${overview ? 'hidden' : ''}>
+      ${localFilter}${shown.length ? `<div class="addon-grid">${shown.map(e => e.render()).join('')}</div>` : `<p class="empty">${esc(tr('empty'))}</p>`}
+    </div>`;
+}
+async function fillGame(game) {
+  if (!game.open || game.dataset.filled === query + '\n' + filter + '\n' + lang) return;
+  const body = game.querySelector('.game-body');
+  const key = query + '\n' + filter + '\n' + lang;
+  game.dataset.filled = key;
+  let g;
+  try { g = await loadDetail(gameByTitle.get(game.dataset.title)); } catch {
+    delete game.dataset.filled;
+    body.innerHTML = `<p class="empty">${esc(tr('load_failed'))}</p>`;
+    return;
+  }
+  if (game.dataset.filled !== key || !game.isConnected) return;
+  body.innerHTML = gameBodyHtml(g, game.dataset.hit === '1');
+  const kind = gameFilters.get(game.dataset.title);
+  if (kind && game.querySelector(`button[data-addon-filter="${kind}"]`)) applyGameFilter(game, kind);
+  loadGameBanner(game);
+}
+function renderGames(preserveOpen = false) {
+  const expanded = preserveOpen ? new Set([...$('#games').querySelectorAll('.game[open]')].map(e => e.dataset.title)) : new Set();
+  query = $('#search').value.trim().toLowerCase();
+  const matches = [];
+  for (const g of DB.games) {
+    const gameHit = gameHits(g, query);
+    const shown = g.addons.filter(([kind, name, versions]) => entryShown(kind, name, versions, gameHit, query));
+    if (!shown.length && (filter !== 'all' || !gameHit)) continue;
+    matches.push({g, shown, gameHit});
+  }
+  const autoOpen = DB.games.length < 4 || (query && matches.length <= 3);
+  $('#games').innerHTML = matches.slice(0, visibleGames).map(({g, shown, gameHit}) => `<details class="game" data-title="${g.title}"
+      data-hit="${gameHit ? 1 : 0}" ${autoOpen || expanded.has(g.title) ? 'open' : ''}>
+      <summary>${gameCover(g.title)}<span class="game-title"><strong>${esc(displayName(g))}</strong><code>${g.title}</code></span>
+        <span class="kind-badges">${kindBadges(shown)}</span></summary>
+      <div class="game-body"><p class="loading">${esc(tr('loading'))}</p></div></details>`).join('')
+    || `<p class="empty">${esc(tr('empty'))} <a href="#" data-goto="request">${esc(tr('request_it'))}</a></p>`;
+  $('#more-games').hidden = matches.length <= visibleGames;
+  for (const game of $('#games').querySelectorAll('.game[open]')) fillGame(game);
+}
+$('#games').addEventListener('toggle', event => {
+  if (event.target.matches('.game')) fillGame(event.target);
+}, true);
+$('#games').addEventListener('click', event => {
+  const button = event.target.closest('button[data-game-view], button[data-addon-filter]');
+  if (!button) return;
+  const game = button.closest('.game');
+  if (button.dataset.addonFilter) {
+    gameFilters.set(game.dataset.title, button.dataset.addonFilter);
+    applyGameFilter(game, button.dataset.addonFilter);
+    return;
+  }
+  for (const tab of game.querySelectorAll('button[data-game-view]')) {
+    tab.setAttribute('aria-pressed', tab === button);
+    document.getElementById(tab.getAttribute('aria-controls')).hidden = tab !== button;
+  }
+  gameViews.set(game.dataset.title, button.dataset.gameView);
+  loadGameBanner(game);
+});
 $('#filters').onclick = e => {
   const k = e.target.dataset.filter; if (!k) return;
-  filter = k; $('#filters').querySelectorAll('.chip').forEach(c => c.setAttribute('aria-pressed', c.dataset.filter === k)); renderGames();
+  filter = k;
+  visibleGames = PAGE_SIZE;
+  $('#filters').querySelectorAll('.chip').forEach(c => c.setAttribute('aria-pressed', c.dataset.filter === k));
+  renderGames(true);
 };
-$('#search').oninput = renderGames;
-$('#titles').innerHTML = DB.games.map(g => `<option value="${g.title}">${esc(g.name)}</option>`).join('');
-$('#footer').innerHTML = `${DB.games.length} games · revision ${DB.revision} · <a href="${repo}">${esc(DB.repo)}</a>`;
+$('#search').oninput = () => { visibleGames = PAGE_SIZE; renderGames(); };
+$('#more-games').onclick = () => { visibleGames += PAGE_SIZE; renderGames(true); };
+function showTitleSuggestions(event) {
+  const query = event.target.value.trim().toLowerCase();
+  $('#titles').innerHTML = DB.games.filter(g => g.title.toLowerCase().includes(query) || g.name.toLowerCase().includes(query))
+    .slice(0, PAGE_SIZE).map(g => `<option value="${g.title}">${esc(g.name)}</option>`).join('');
+}
+document.querySelectorAll('input[list="titles"]').forEach(input => {
+  input.addEventListener('focus', showTitleSuggestions);
+  input.addEventListener('input', showTitleSuggestions);
+});
+
 
 // --- Contribute -----------------------------------------------------------------------------------------------------
-const FORMS = [['external', 'Link an author\'s mod'], ['report', 'Report a problem'], ['request', 'Request a game or mod']];
+const FORMS = {external: ['link_mod', 'external_intro', 'link'], overview: ['overview_form', 'overview_intro', 'info'],
+               report: ['report', 'report_intro', 'flag'], request: ['request', 'request_intro', 'plus']};
+const GENRES = Object.keys(localeText.en || {}).filter(key => key.startsWith('genre_')).map(key => key.slice(6));
+function formCards() {
+  $('#forms').innerHTML = Object.entries(FORMS).map(([k, [title, intro, glyph]]) =>
+    `<button type="button" class="form-card" data-form="${k}" aria-pressed="${k === form}">
+      <span class="form-card-icon">${icon(glyph, 18)}</span><strong>${esc(tr(title))}</strong><small>${esc(tr(intro))}</small></button>`).join('');
+  $('#genre-checks').innerHTML = GENRES.map(id => `<label class="check"><input type="checkbox" name="genre" value="${id}"
+    ${document.querySelector(`#genre-checks input[value="${id}"]:checked`) ? 'checked' : ''}>${esc(tr('genre_' + id))}</label>`).join('');
+  const choice = $('.language-choice');
+  const chosen = choice.value || lang;
+  choice.innerHTML = Object.entries(languages).map(([code, name]) => `<option value="${esc(code)}">${esc(name)}</option>`).join('');
+  choice.value = chosen;
+}
 let form = 'external';
-$('#forms').innerHTML = FORMS.map(([k, t]) => `<button class="chip" data-form="${k}" aria-pressed="${k === form}">${t}</button>`).join('');
-$('#forms').onclick = e => { if (e.target.dataset.form) showForm(e.target.dataset.form); };
+$('#forms').onclick = e => { const card = e.target.closest('[data-form]'); if (card) showForm(card.dataset.form); };
 function showForm(k) {
   form = k;
-  document.querySelectorAll('#forms .chip').forEach(c => c.setAttribute('aria-pressed', c.dataset.form === k));
+  document.querySelectorAll('#forms .form-card').forEach(c => c.setAttribute('aria-pressed', c.dataset.form === k));
   document.querySelectorAll('.form').forEach(f => f.hidden = f.dataset.form !== k);
   update();
 }
 const values = () => Object.fromEntries([...document.querySelectorAll(`.form[data-form="${form}"] [name]`)]
-  .filter(i => i.type !== 'file').map(i => [i.name, i.value.trim()]));
+  .filter(i => i.type !== 'file' && i.type !== 'checkbox').map(i => [i.name, i.value.trim()]));
 const list = s => s.split(',').map(x => x.trim()).filter(Boolean);
 const gameName = v => DB.games.find(g => g.title === v.title.toUpperCase())?.name || v.game || 'Game name';
 let issue = {title: '', body: ''};
 
+// The game.json metadata and the text/<language>.json entries the overview form describes. Each section filled
+// needs its source; URLs used twice share one ID in metadata.sources.
+function overviewEntry(v, problems) {
+  const metadata = {}, text = {}, sources = {};
+  const source = (url, section) => {
+    if (!url.startsWith('https://')) { problems.push(`${tr(section)} · ${tr('source_url')}`); return url; }
+    const known = Object.entries(sources).find(([, u]) => u === url);
+    if (known) return known[0];
+    const id = new URL(url).hostname.replace(/^www\./, '').split('.').slice(-2, -1)[0].replace(/\W/g, '_') || 'source';
+    let unique = id, n = 2;
+    while (sources[unique]) unique = `${id}_${n++}`;
+    sources[unique] = url;
+    return unique;
+  };
+  const hours = h => Math.round(Number(h.replace(',', '.')) * 60);
+  if (v.loc_title) text.title = v.loc_title;
+  if (v.synopsis) text.description = v.synopsis;
+  if (v.notes) text.notes = v.notes;
+  const facts = [['Developer', v.developer], ['Publisher', v.publisher], ['Release date', v.release]].filter(([, value]) => value);
+  const genres = [...document.querySelectorAll('#genre-checks input:checked')].map(i => i.value);
+  if (facts.length || genres.length) {
+    const id = source(v.facts_source, 'game_details');
+    if (genres.length) metadata.genres = {ids: genres, source: id};
+    if (facts.length) metadata.facts = facts.map(([label, value]) => ({label, value, source: id}));
+  }
+  const modes = Object.fromEntries(['solo', 'local_same_system', 'local_wireless', 'online'].filter(m => v[m]).map(m => [m, v[m] === 'true']));
+  if (Object.keys(modes).length) metadata.player_modes = {source: source(v.modes_source, 'player_modes'), ...modes};
+  const codes = text => list(text).map(c => c.toLowerCase());
+  if (v.text_codes || v.voice_codes) {
+    const id = source(v.languages_source, 'languages');
+    metadata.languages = {};
+    if (v.text_codes) metadata.languages.text = {codes: codes(v.text_codes), source: id};
+    if (v.voice_codes) metadata.languages.voice = {codes: codes(v.voice_codes), source: id};
+  }
+  const estimates = Object.fromEntries(['main_story', 'main_and_extras', 'completionist'].filter(c => hours(v[c] || '') > 0).map(c => [c, hours(v[c])]));
+  if (Object.keys(estimates).length) {
+    metadata.playtimes = [{provider: v.provider || 'HowLongToBeat', source: source(v.playtime_source, 'playtime'), estimates}];
+  }
+  if (v.score) {
+    const score = Number(v.score), scale = Number(v.scale || 100);
+    if (!(score > 0 && score <= scale)) problems.push(tr('score'));
+    metadata.ratings = [{provider: v.rating_provider || 'Metacritic', score, scale, source: source(v.rating_source, 'critic_score')}];
+  }
+  if (v.age_system && v.age_rating) {
+    metadata.age_ratings = [{system: v.age_system, rating: v.age_rating, source: source(v.age_source, 'age_ratings')}];
+  }
+  const youtube = url => url.match(/(?:v=|youtu\.be\/|embed\/|shorts\/)([\w-]{11})/)?.[1] || (/^[\w-]{11}$/.test(url) ? url : '');
+  for (const kind of ['trailer', 'gameplay']) {
+    if (!v[kind]) continue;
+    const id = youtube(v[kind]);
+    if (!id) problems.push(tr('video_' + kind));
+    else (metadata.videos ??= {})[kind] = id;
+  }
+  const render = {};
+  for (const key of ['engine', 'docked_resolution', 'handheld_resolution']) if (v[key]) render[key] = v[key];
+  if (v.target_fps) render.target_fps = Number(v.target_fps);
+  if (Object.keys(render).length) {
+    const id = source(v.render_source, 'render_profile');
+    metadata.render_profile = Object.fromEntries(Object.entries(render).map(([key, value]) => [key, {value, source: id}]));
+  }
+  if (Object.keys(sources).length) metadata.sources = sources;
+  return {metadata, text};
+}
+
 function update() {
   const v = values(), problems = [];
   const title = v.title.toUpperCase();
-  if (!/^[0-9A-F]{16}$/.test(title)) problems.push('title ID: 16 hex digits');
+  if (!/^[0-9A-F]{16}$/.test(title)) problems.push(tr('title_validation'));
   if (form === 'external') {
     const entry = {name: v.name, kind: v.kind};
     if (v.languages) entry.languages = list(v.languages);
@@ -264,44 +860,55 @@ function update() {
     if (v.author) entry.author = v.author;
     if (v.description) entry.description = v.description;
     if (v.license) entry.license = v.license; else if (v.permission) entry.permission = v.permission;
-    if (!v.name || /[<>:"/\\|?*]|[ .]$/.test(v.name)) problems.push('mod name');
-    if (!v.url.startsWith('https://')) problems.push('archive URL (https)');
+    if (!v.name || /[<>:"/\\|?*]|[ .]$/.test(v.name)) problems.push(tr('mod_name'));
+    if (!v.url.startsWith('https://')) problems.push(tr('archive_url'));
     if (!/^[0-9a-fA-F]{64}$/.test(v.sha256)) problems.push('SHA-256');
-    if (!entry.size) problems.push('size');
-    if (!v.homepage.startsWith('https://')) problems.push('homepage (https)');
-    if (!v.license && !v.permission) problems.push('license or permission');
-    if (v.kind === 'translation' && !entry.languages?.every(l => /^[a-z]{2}$/.test(l))) problems.push('languages (fr, de...)');
-    const path = `games/${title} ${gameName(v)}/external/${v.name || 'Mod name'}.json`;
-    $('#where').innerHTML = `File: <code>${esc(path)}</code>`;
+    if (!entry.size) problems.push(tr('size_bytes'));
+    if (!v.homepage.startsWith('https://')) problems.push(tr('homepage'));
+    if (!v.license && !v.permission) problems.push(tr('permission'));
+    if (v.kind === 'translation' && !entry.languages?.every(l => /^[a-z]{2}$/.test(l))) problems.push(tr('languages'));
+    const folder = DB.games.find(g => g.title === title)?.folder || `${title} ${gameName(v)}`;
+    const path = `games/${folder}/external/${v.name || 'Mod name'}.json`;
+    $('#where').innerHTML = `${esc(tr('files'))} · <code>${esc(path)}</code>`;
     const json = JSON.stringify(entry, null, 4);
     issue = {title: `[external] ${gameName(v)}: ${v.name}`,
              body: `New external mod.\n\nPath: \`${path}\`\n\n\`\`\`json\n${json}\n\`\`\`\n`};
+  } else if (form === 'overview') {
+    const {metadata, text} = overviewEntry(v, problems);
+    const folder = DB.games.find(g => g.title === title)?.folder || `${title} ${gameName(v)}`;
+    const textLang = v.text_lang || 'en';
+    const parts = [];
+    if (Object.keys(metadata).length) parts.push(`\`games/${folder}/game.json\`, merged into \`metadata\`:\n\n\`\`\`json\n${JSON.stringify(metadata, null, 4)}\n\`\`\``);
+    if (Object.keys(text).length) parts.push(`\`games/${folder}/text/${textLang}.json\`:\n\n\`\`\`json\n${JSON.stringify(text, null, 4)}\n\`\`\``);
+    if (!parts.length) problems.push(tr('nothing_filled'));
+    $('#where').textContent = tr('overview_help');
+    issue = {title: `[overview] ${gameName(v)}`, body: `Game information for ${gameName(v)} (${title}).\n\n${parts.join('\n\n')}\n`};
   } else if (form === 'report') {
-    if (!v.text) problems.push('what happens');
-    $('#where').textContent = 'Where it fails and how to see it.';
+    if (!v.text) problems.push(tr('problem'));
+    $('#where').textContent = tr('report_help');
     issue = {title: `[report] ${gameName(v)}: ${v.item || 'problem'}`,
              body: `Game: ${gameName(v)} (${title})\nItem: ${v.item}\nGame version: ${v.version}\nNXEmu: ${v.nxemu}\n\n${v.text}\n`};
   } else {
-    if (!v.text) problems.push('request');
-    $('#where').textContent = 'What you would like to see in NXDB.';
+    if (!v.text) problems.push(tr('request_label'));
+    $('#where').textContent = tr('request_help');
     issue = {title: `[request] ${gameName(v)}`, body: `Game: ${gameName(v)} (${title})\n\n${v.text}\n`};
   }
   $('#output').textContent = `${issue.title}\n\n${issue.body}`;
-  $('#problems').textContent = problems.length ? 'Missing or wrong: ' + problems.join(', ') : '';
+  $('#problems').textContent = problems.length ? tr('invalid', {fields: problems.join(', ')}) : '';
   $('#open').disabled = problems.length > 0;
 }
-document.querySelectorAll('.form [name]').forEach(i => i.addEventListener('input', update));
+document.querySelectorAll('.form').forEach(f => { f.addEventListener('input', update); f.addEventListener('change', update); });
 document.querySelector('.form [name="file"]').addEventListener('change', async e => {
   const f = e.target.files[0]; if (!f) return;
   const box = document.querySelector('.form [name="sha256"]');
-  box.value = 'computing...';
+  box.value = tr('computing');
   const digest = await crypto.subtle.digest('SHA-256', await f.arrayBuffer());
   box.value = [...new Uint8Array(digest)].map(b => b.toString(16).padStart(2, '0')).join('');
   document.querySelector('.form [name="size"]').value = f.size;
   update();
 });
 $('#open').onclick = () => window.open(`${repo}/issues/new?title=${encodeURIComponent(issue.title)}&body=${encodeURIComponent(issue.body)}`, '_blank');
-$('#copy').onclick = async () => { await navigator.clipboard.writeText(issue.body); $('#copy').textContent = 'Copied'; setTimeout(() => $('#copy').textContent = 'Copy', 1500); };
+$('#copy').onclick = async () => { await navigator.clipboard.writeText(issue.body); $('#copy').textContent = tr('copied'); setTimeout(() => $('#copy').textContent = tr('copy'), 1500); };
 $('#readme').href = repo + '#external-mods';
 
 // --- Views ----------------------------------------------------------------------------------------------------------
@@ -312,8 +919,60 @@ function show(view) {
 document.querySelector('nav').onclick = e => { if (e.target.dataset.view) { show(e.target.dataset.view); location.hash = e.target.dataset.view; } };
 document.addEventListener('click', e => { const k = e.target.dataset?.goto; if (k) { e.preventDefault(); show('contribute'); showForm(k); } });
 show(location.hash === '#contribute' ? 'contribute' : 'browse');
-renderGames();
-update();
+const selectLanguage = $('#language');
+selectLanguage.innerHTML = Object.entries(languages).map(([code, name]) =>
+  `<option value="${esc(code)}" lang="${esc(code)}">${esc(name)}</option>`).join('');
+function setLanguage(code) {
+  lang = Object.hasOwn(languages, code) ? code : 'en';
+  document.documentElement.lang = lang;
+  selectLanguage.value = lang;
+  selectLanguage.setAttribute('aria-label', tr('site_language'));
+  document.querySelectorAll('[data-msg]').forEach(e => e.textContent = tr(e.dataset.msg));
+  document.querySelectorAll('[data-placeholder]').forEach(e => e.placeholder = tr(e.dataset.placeholder));
+  $('#search').setAttribute('aria-label', tr('search'));
+  $('#filters').innerHTML = Object.entries(FILTERS).map(([k, key]) =>
+    `<button class="chip" data-filter="${k}" aria-pressed="${k === filter}">${esc(tr(key))}</button>`).join('');
+  formCards();
+  $('#footer').innerHTML = `${esc(tr('footer', {games: number(DB.games.length), revision: number(DB.revision)}))} · <a href="${repo}">${esc(DB.repo)}</a>`;
+  renderGames(true);
+  update();
+}
+const localeLoads = new Map();
+function loadLanguage(code) {
+  if (localeText[code]) return Promise.resolve();
+  if (!localeLoads.has(code)) {
+    localeLoads.set(code, new Promise((resolve, reject) => {
+      const script = document.createElement('script');
+      script.src = languageFiles[code];
+      script.onload = () => localeText[code] ? resolve() : reject(new Error('Missing language data'));
+      script.onerror = reject;
+      document.head.append(script);
+    }).finally(() => localeLoads.delete(code)));
+  }
+  return localeLoads.get(code);
+}
+let languageChange = 0;
+async function changeLanguage(code) {
+  if (!Object.hasOwn(languages, code)) return;
+  const change = ++languageChange;
+  const status = $('#language-status');
+  status.hidden = true;
+  try { await loadLanguage(code); } catch {
+    if (change !== languageChange) return;
+    selectLanguage.value = lang;
+    status.textContent = tr('language_load_failed');
+    status.hidden = false;
+    return;
+  }
+  if (change !== languageChange) return;
+  setLanguage(code);
+  try { localStorage.setItem('nxdb.language', lang); } catch { }
+}
+let savedLanguage;
+try { savedLanguage = localStorage.getItem('nxdb.language'); } catch { }
+setLanguage('en');
+if (savedLanguage && savedLanguage !== 'en') changeLanguage(savedLanguage);
+selectLanguage.onchange = () => changeLanguage(selectLanguage.value);
 </script>
 </body>
 </html>

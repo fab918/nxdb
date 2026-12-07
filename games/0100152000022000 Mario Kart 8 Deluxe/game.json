@@ -1,0 +1,35 @@
+{
+    "addon_ids": {
+        "shader": {
+            "4.0.1": "switch-shader-pack"
+        }
+    },
+    "metadata": {
+        "sources": {
+            "nintendo": "https://www.nintendo.com/en-gb/Games/Nintendo-Switch-games/Mario-Kart-8-Deluxe-1173281.html",
+            "nintendo_support": "https://en-americas-support.nintendo.com/app/answers/detail/a_id/29175/"
+        },
+        "genres": {
+            "ids": [
+                "racing"
+            ],
+            "source": "nintendo"
+        },
+        "player_modes": {
+            "source": "nintendo_support",
+            "solo": true,
+            "local_same_system": [
+                2,
+                4
+            ],
+            "local_wireless": [
+                2,
+                8
+            ],
+            "online": [
+                2,
+                12
+            ]
+        }
+    }
+}

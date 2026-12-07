@@ -1,0 +1,12 @@
+{
+  "description": "An expedition beneath Hyrule Castle ends with Zelda missing and the castle ripped from the ground. Link follows her trail from islands adrift in the clouds to a world hidden below the kingdom. A few planks and a fan can become a flying machine, and a falling rock can carry him back into the sky if he rewinds its motion. Along the way, clues left by Zelda lead him back to the founding of Hyrule.",
+  "addon_descriptions": {
+    "Dynamic FPS": "Switch between 30, 40 and 60 FPS during play while keeping the game at its intended speed.",
+    "UltraCam": "UltraCam 3.0 adds higher frame rates, a free camera and graphics options. Open the menu with ZL + ZR + left stick click or F12.",
+    "Serfrost Defogger": "Base Defogger v2.4 reduces fog outdoors and in caves. It changes environment and cave palettes. Test it separately from mods that replace the same files.",
+    "Atmosphère cheats (1.4.3)": "Suggested first picks: unlimited stamina, unlimited Zonai battery or unlimited equipment durability. Restoration codes are included. NxEmu execution is pending validation.",
+    "Quick Durability UI": "Shows equipment durability in the quick menu on 1.4.3. The emulator ZIP uses subsdk6 and conflicts with other plugins in that slot. Pending an NxEmu test.",
+    "Hyrule Rebeautified": "Changes biomes and lighting on the surface and in the Depths. Version 2.0.0 requires Tears of the Kingdom Mod Manager (TKMM) to generate the mod.",
+    "Any Aspect Ratio": "Generates a custom aspect-ratio patch with HUD adjustments and a menu black-screen fix. Check that the generated patch matches your game version."
+  }
+}

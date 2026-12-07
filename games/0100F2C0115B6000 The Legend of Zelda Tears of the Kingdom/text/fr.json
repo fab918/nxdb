@@ -1,0 +1,12 @@
+{
+  "description": "Une expédition sous le château d’Hyrule tourne au désastre. Zelda disparaît et le château s’arrache du sol. Pour retrouver la princesse, Link suit sa trace des îles flottantes jusqu’aux Profondeurs. Quelques planches et une turbine peuvent lui servir d’engin volant, et un rocher tombé du ciel devient un ascenseur s’il inverse son mouvement. Au fil du voyage, les indices laissés par Zelda le ramènent aux origines du royaume.",
+  "addon_descriptions": {
+    "Dynamic FPS": "Passez à 30, 40 ou 60 FPS en cours de partie tout en conservant la vitesse normale du jeu.",
+    "UltraCam": "UltraCam 3.0 ajoute des cadences plus élevées, une caméra libre et des options graphiques. Ouvrez le menu avec ZL + ZR + clic du stick gauche ou F12.",
+    "Serfrost Defogger": "Base Defogger v2.4 réduit le brouillard en extérieur et dans les grottes. Il modifie leurs palettes. Testez-le séparément des mods qui remplacent les mêmes fichiers.",
+    "Atmosphère cheats (1.4.3)": "À essayer en priorité : endurance illimitée, batterie soneau illimitée ou durabilité infinie de l’équipement. Le recueil fournit des codes de restauration. Exécution dans NxEmu à valider.",
+    "Quick Durability UI": "Affiche la durabilité de l’équipement dans le menu rapide en 1.4.3. Le ZIP pour émulateur utilise subsdk6 et entre en conflit avec les modules qui occupent ce même emplacement. À tester dans NxEmu.",
+    "Hyrule Rebeautified": "Refonte des biomes et de l’éclairage à la surface et dans les Profondeurs. La version 2.0.0 passe par Tears of the Kingdom Mod Manager (TKMM) pour générer le mod.",
+    "Any Aspect Ratio": "Génère un patch de ratio d’image avec HUD adapté et correctif d’écran noir dans les menus. Vérifiez que le patch correspond à votre version du jeu."
+  }
+}

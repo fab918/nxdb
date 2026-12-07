@@ -44,7 +44,7 @@ jobs:
         run: |
           if [ -f dist/manifest.json.sig ]; then
             mkdir -p dist/site/db
-            cp -r dist/manifest.json dist/manifest.json.sig dist/nxdb.bin.zst dist/payloads dist/site/db/
+            cp -r dist/manifest.json dist/manifest.json.sig dist/nxdb.bin.zst dist/nxdb-text-*.json dist/payloads dist/site/db/
           fi
       # Shader pack files live in git next to their entry; NXEmu downloads them from the release "packs". Their
       # names hold their hash, so a new or changed pack is a new file and the old ones stay for older databases.
@@ -71,7 +71,7 @@ jobs:
         if: startsWith(github.ref, 'refs/tags/nxdb-r')
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "${GITHUB_REF_NAME}" dist/manifest.json dist/manifest.json.sig dist/nxdb.bin.zst dist/payloads/*.zip --title "${GITHUB_REF_NAME}" --notes "NXDB ${GITHUB_REF_NAME}"
+        run: gh release create "${GITHUB_REF_NAME}" dist/manifest.json dist/manifest.json.sig dist/nxdb.bin.zst dist/nxdb-text-*.json dist/payloads/*.zip --title "${GITHUB_REF_NAME}" --notes "NXDB ${GITHUB_REF_NAME}"
 
   # The site follows main: https://fab918.github.io/nxdb/
   pages:

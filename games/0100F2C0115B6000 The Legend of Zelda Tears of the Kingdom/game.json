@@ -1,0 +1,293 @@
+{
+    "name": "The Legend of Zelda: Tears of the Kingdom",
+    "addon_ids": {
+        "mod": {
+            "Dynamic FPS": "dynamic-fps"
+        },
+        "external": {
+            "Serfrost Defogger": "serfrost-defogger",
+            "UltraCam": "ultracam"
+        },
+        "resource": {
+            "Atmosphère cheats (1.4.3)": "atmosphere-cheats",
+            "Quick Durability UI": "quick-durability-ui",
+            "Hyrule Rebeautified": "hyrule-rebeautified",
+            "Any Aspect Ratio": "any-aspect-ratio"
+        }
+    },
+    "metadata": {
+        "videos": {
+            "trailer": "uHGShqcAHlQ",
+            "gameplay": "a6qna-ZCbxA"
+        },
+        "sources": {
+            "nintendo_uk": "https://www.nintendo.com/en-gb/Games/Nintendo-Switch-games/The-Legend-of-Zelda-Tears-of-the-Kingdom-1576884.html",
+            "nintendo_us": "https://www.nintendo.com/us/store/products/the-legend-of-zelda-tears-of-the-kingdom-switch/",
+            "monolith_soft": "https://www.monolithsoft.co.jp/news/product/000489.html",
+            "metacritic": "https://www.metacritic.com/game/the-legend-of-zelda-tears-of-the-kingdom/?platform=switch",
+            "playtime_reference": "https://gamerheadlines.com/the-legend-of-zelda-tears-of-the-kingdom-review/",
+            "howlongtobeat": "https://howlongtobeat.com/game/72589",
+            "nintendo_voice": "https://en-americas-support.nintendo.com/app/answers/detail/a_id/61938/p/988",
+            "esrb": "https://www.esrb.org/ratings/38987/the-legend-of-zelda-tears-of-the-kingdom/",
+            "nx_native": "https://nx-native.com/games/the-legend-of-zelda-tears-of-the-kingdom",
+            "nx_optimizer": "https://github.com/MaxLastBreath/nx-optimizer/blob/main/src/PatchInfo/Tears%20Of%20The%20Kingdom/Options.json",
+            "digital_foundry_summary": "https://mynintendonews.com/2023/05/11/digital-foundry-examines-tech-aspects-of-zelda-tears-of-the-kingdom/",
+            "nintendo_life_analysis": "https://www.nintendolife.com/news/2023/05/video-digital-foundrys-technical-analysis-of-zelda-tears-of-the-kingdom",
+            "digital_foundry": "https://www.youtube.com/watch?v=BLlZBwN_-C4"
+        },
+        "genres": {
+            "ids": [
+                "action_adventure"
+            ],
+            "source": "nintendo_uk"
+        },
+        "player_modes": {
+            "source": "nintendo_us",
+            "solo": true,
+            "local_same_system": false,
+            "local_wireless": false,
+            "online": false
+        },
+        "facts": [
+            {
+                "label": {
+                    "en": "Platform",
+                    "fr": "Plateforme",
+                    "de": "Plattform",
+                    "es": "Plataforma",
+                    "it": "Piattaforma",
+                    "nl": "Platform",
+                    "pt": "Plataforma",
+                    "ru": "Платформа",
+                    "ja": "対応機種",
+                    "ko": "플랫폼",
+                    "zh-Hans": "平台",
+                    "zh-Hant": "平台"
+                },
+                "value": "Nintendo Switch",
+                "source": "nintendo_uk"
+            },
+            {
+                "label": {
+                    "en": "Release",
+                    "fr": "Sortie",
+                    "de": "Erscheinungstermin",
+                    "es": "Lanzamiento",
+                    "it": "Uscita",
+                    "nl": "Verschijningsdatum",
+                    "pt": "Lançamento",
+                    "ru": "Дата выхода",
+                    "ja": "発売日",
+                    "ko": "출시일",
+                    "zh-Hans": "发行日期",
+                    "zh-Hant": "發售日期"
+                },
+                "value": {
+                    "en": "12 May 2023",
+                    "fr": "12 mai 2023",
+                    "de": "12. Mai 2023",
+                    "es": "12 de mayo de 2023",
+                    "it": "12 maggio 2023",
+                    "nl": "12 mei 2023",
+                    "pt": "12 de maio de 2023",
+                    "ru": "12 мая 2023 г.",
+                    "ja": "2023年5月12日",
+                    "ko": "2023년 5월 12일",
+                    "zh-Hans": "2023年5月12日",
+                    "zh-Hant": "2023年5月12日"
+                },
+                "source": "nintendo_uk"
+            },
+            {
+                "label": {
+                    "en": "Developer and publisher",
+                    "fr": "Développement et édition",
+                    "de": "Entwicklung und Vertrieb",
+                    "es": "Desarrollo y publicación",
+                    "it": "Sviluppo e pubblicazione",
+                    "nl": "Ontwikkelaar en uitgever",
+                    "pt": "Desenvolvimento e edição",
+                    "ru": "Разработчик и издатель",
+                    "ja": "開発・発売元",
+                    "ko": "개발 및 배급",
+                    "zh-Hans": "开发与发行",
+                    "zh-Hant": "開發與發行"
+                },
+                "value": "Nintendo",
+                "source": "nintendo_uk"
+            },
+            {
+                "label": {
+                    "en": "Development support",
+                    "fr": "Participation au développement",
+                    "de": "Entwicklungsunterstützung",
+                    "es": "Apoyo al desarrollo",
+                    "it": "Supporto allo sviluppo",
+                    "nl": "Ontwikkelingsondersteuning",
+                    "pt": "Apoio ao desenvolvimento",
+                    "ru": "Помощь в разработке",
+                    "ja": "開発協力",
+                    "ko": "개발 지원",
+                    "zh-Hans": "协助开发",
+                    "zh-Hant": "協助開發"
+                },
+                "value": "Monolith Soft",
+                "source": "monolith_soft"
+            }
+        ],
+        "ratings": [
+            {
+                "provider": "Metacritic (Switch)",
+                "score": 96,
+                "scale": 100,
+                "source": "metacritic"
+            }
+        ],
+        "playtimes": [
+            {
+                "provider": "HowLongToBeat",
+                "source": "playtime_reference",
+                "provider_url": "howlongtobeat",
+                "estimates": {
+                    "main_story": 3540,
+                    "main_and_extras": 6540,
+                    "completionist": 13440
+                }
+            }
+        ],
+        "languages": {
+            "text": {
+                "codes": [
+                    "ja",
+                    "en-US",
+                    "en-GB",
+                    "fr-FR",
+                    "fr-CA",
+                    "de",
+                    "es-ES",
+                    "es-419",
+                    "it",
+                    "nl",
+                    "pt-BR",
+                    "ru",
+                    "ko",
+                    "zh-Hans",
+                    "zh-Hant"
+                ],
+                "source": "nintendo_us"
+            },
+            "voice": {
+                "codes": [
+                    "ja",
+                    "en",
+                    "fr-FR",
+                    "fr-CA",
+                    "de",
+                    "es-ES",
+                    "es-419",
+                    "it",
+                    "ru"
+                ],
+                "source": "nintendo_voice"
+            }
+        },
+        "age_ratings": [
+            {
+                "system": "PEGI",
+                "rating": "12",
+                "source": "nintendo_uk"
+            },
+            {
+                "system": "ESRB",
+                "rating": "E10+",
+                "source": "esrb"
+            }
+        ],
+        "render_profile": {
+            "engine": {
+                "value": "Nintendo EPD · sead / agl / gsys",
+                "source": "nx_native"
+            },
+            "graphics_api": {
+                "value": "NVN",
+                "source": "nx_native"
+            },
+            "art_style": {
+                "value": {
+                    "en": "Stylized 3D, cel shading",
+                    "fr": "3D stylisée, cel shading",
+                    "de": "Stilisiertes 3D, Cel-Shading",
+                    "es": "3D estilizado, cel shading",
+                    "it": "3D stilizzato, cel shading",
+                    "nl": "Gestileerd 3D, cel-shading",
+                    "pt": "3D estilizado, cel shading",
+                    "ru": "Стилизованное 3D, сел-шейдинг",
+                    "ja": "スタイライズド 3D、セルシェーディング",
+                    "ko": "스타일화된 3D, 셀 셰이딩",
+                    "zh-Hans": "风格化 3D、卡通渲染",
+                    "zh-Hant": "風格化 3D、卡通渲染"
+                },
+                "source": "nintendo_uk"
+            },
+            "pixel_art": {
+                "value": false,
+                "source": "nintendo_uk"
+            },
+            "antialiasing": {
+                "value": "FXAA",
+                "source": "nx_optimizer"
+            },
+            "upscaler": {
+                "value": "AMD FSR 1 → 1080p",
+                "source": "digital_foundry_summary"
+            },
+            "docked_resolution": {
+                "value": "≈ 720–900p",
+                "source": "nintendo_life_analysis"
+            },
+            "handheld_resolution": {
+                "value": "≤ 720p",
+                "source": "nintendo_life_analysis"
+            },
+            "target_fps": {
+                "value": 30,
+                "source": "digital_foundry"
+            }
+        }
+    },
+    "resources": [
+        {
+            "name": "Atmosphère cheats (1.4.3)",
+            "kind": "cheat",
+            "url": "https://github.com/Arch9SK7/MyNXCheats/blob/04090eb3f6d9d7297672d53628766fd60c591d48/The%20Legend%20Of%20Zelda%20Tears%20Of%20The%20Kingdom/0100F2C0115B6000/cheats/277178B7DBA1B6D4.txt",
+            "versions": [
+                "1.4.3"
+            ],
+            "build_ids": [
+                "277178B7DBA1B6D4"
+            ],
+            "author": "Arch9SK7"
+        },
+        {
+            "name": "Quick Durability UI",
+            "kind": "mod",
+            "url": "https://gamebanana.com/mods/747853",
+            "versions": [
+                "1.4.3"
+            ],
+            "author": "loltour · YUNWULIAN"
+        },
+        {
+            "name": "Hyrule Rebeautified",
+            "kind": "mod",
+            "url": "https://gamebanana.com/mods/605379",
+            "author": "WarioSnap"
+        },
+        {
+            "name": "Any Aspect Ratio",
+            "kind": "patch",
+            "url": "https://github.com/fayaz12g/totk-aar",
+            "author": "fayaz12g"
+        }
+    ]
+}

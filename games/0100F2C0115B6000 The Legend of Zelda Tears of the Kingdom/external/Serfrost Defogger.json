@@ -1,0 +1,15 @@
+{
+    "name": "Serfrost Defogger",
+    "kind": "mod",
+    "url": "https://gamebanana.com/dl/997373",
+    "format": "zip",
+    "sha256": "37054dd953e8a0ad34a454ecd2d0fa812c69767d82944f9ef373a62717f2620b",
+    "size": 17303,
+    "root": "Serfrosts Defogger",
+    "homepage": "https://gamebanana.com/mods/446995",
+    "versions": [],
+    "author": "Serfrost",
+    "description": "Base Defogger v2.4 reduces fog outdoors and in caves. It replaces the environment and cave palettes, so test it separately from other mods that replace those files. In-game verification on NXEmu is pending.",
+    "license": "CC-BY-NC-ND-4.0",
+    "builds": []
+}

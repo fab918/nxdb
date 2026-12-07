@@ -1,0 +1,26 @@
+{
+    "addon_ids": {
+        "mod": {
+            "Immortals Async Read Cancellation Lock Fix": "async-read-cancellation-lock",
+            "Immortals VP9 Thread Join Fix": "vp9-thread-join"
+        }
+    },
+    "metadata": {
+        "sources": {
+            "nintendo": "https://www.nintendo.com/us/store/products/immortals-fenyx-rising-switch/"
+        },
+        "genres": {
+            "ids": [
+                "action_adventure"
+            ],
+            "source": "nintendo"
+        },
+        "player_modes": {
+            "source": "nintendo",
+            "solo": true,
+            "local_same_system": false,
+            "local_wireless": false,
+            "online": false
+        }
+    }
+}

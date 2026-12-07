@@ -1,0 +1,12 @@
+{
+  "description": "海拉鲁城堡地下的一次探查酿成灾难。塞尔达失去踪影，城堡也拔地而起。林克循着公主的踪迹，从云间的浮岛一路追到王国下方的地底。几块木板和一台风扇就能拼成飞行器，从天而降的岩石也能在倒转运动后把他带回空中。随着塞尔达留下的线索逐渐串联起来，海拉鲁建国之初的往事也随之浮现。",
+  "addon_descriptions": {
+    "Dynamic FPS": "保持正常游戏速度，并在游玩时切换 30、40 或 60 FPS。",
+    "UltraCam": "UltraCam 3.0 提供更高帧率、自由镜头和图形选项。按 ZL + ZR + 左摇杆或 F12 打开菜单。",
+    "Serfrost Defogger": "Base Defogger v2.4 减少户外和洞窟的雾气，并修改对应的调色板。请与替换相同文件的模组分开测试。",
+    "Atmosphère cheats (1.4.3)": "建议先尝试无限精力、无限左纳乌电池或无限装备耐久。包含恢复代码，尚未验证在 NxEmu 中的运行效果。",
+    "Quick Durability UI": "在 1.4.3 的快捷菜单中显示装备耐久。模拟器 ZIP 使用 subsdk6，会与同一插槽的其他插件冲突。尚未在 NxEmu 中测试。",
+    "Hyrule Rebeautified": "调整地面和地底的生态区域及光照。2.0.0 版需要通过 Tears of the Kingdom Mod Manager（TKMM）生成模组。",
+    "Any Aspect Ratio": "生成自定义宽高比补丁，包含 HUD 调整和菜单黑屏修复。使用前请核对游戏版本。"
+  }
+}
