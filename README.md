@@ -28,6 +28,21 @@ Contributors write `mod.json` (with `author` and `license`, shown by the site an
 `"parameters": {"fps": {"label": {"en": "Frame rate", "fr": "Images par seconde"}, "unit": "fps"}}`. `tools/nxdb_build.py` derives the rest: build ids and versions
 (`@nsobid-`, `@version`), parameters (`param`, live or not), the kind (patch, cheat, mod), sizes and SHA-256.
 
+Each add-on has a kind, which says how NXEmu handles it:
+
+| Kind | What | NXEmu |
+| --- | --- | --- |
+| Fix | `"category": "fix"`: a bug of the game | installed by itself, **on** |
+| Patch | `exefs/` patches (`.nxpatch`, `.ips`, `.pchtxt`) | installed by itself, off until turned on |
+| Cheats | `cheats/<build id>.txt` | installed by itself, off until turned on |
+| Translation | RomFS files with `"kind": "translation"` and `"languages"` | installed by itself in the interface language, off |
+| Mod | RomFS files or replaced modules | installed when the user asks |
+
+`"tags"` says what a patch, a mod or cheats do, shown after the kind ("Patch · Frame rate"): `fps` (frame rate),
+`resolution`, `aa` (anti-aliasing off or changed), `graphics` (fog, shadows, LOD), `camera` (field of view),
+`ui`, `gameplay`, `performance`. Only fixes are on by default; `"enabled_by_default": true` makes an exception.
+External entries take `tags` too.
+
 `mod.json` `"category"` classes a mod:
 
 - `"fix"`: corrects a bug of the game, often one an emulator brings out (timing, a race the console never loses).
@@ -145,7 +160,8 @@ author's archive, checks its size and SHA-256, and installs the files under `roo
 - `author` and `license` (or `permission`) are required, and the site and the emulator show both. `license` is the
   author's license for the mod itself; `"none"` means the author states none: NXDB only links to their public file
   and says so.
-- Only zip archives for now. The link pins one file: when the author publishes a new one, update `url`, `sha256`
+- `format` is `zip` (the default) or `7z`; the build checks the archive's signature against it. Checking a 7z entry
+  needs 7-Zip on the PATH (`7zz` or `7z`). The link pins one file: when the author publishes a new one, update `url`, `sha256`
   and `size`. If the hash no longer matches, the emulator offers the homepage instead.
 
 ```
@@ -183,5 +199,5 @@ python tools/nxdb_sign.py keygen KEYFILE     a new key: the private key goes in 
 `dist/site/games/`, `dist/site/i18n/` and `dist/site/assets/` files supply each game's details, the interface
 strings and the logos.
 
-`nxdb.bin.zst` (format in `tools/nxdb_build.py`, ABI 1): a header, an index sorted by title id (16 bytes per game,
+`nxdb.bin.zst` (format in `tools/nxdb_build.py`, ABI 2): a header, an index sorted by title id (16 bytes per game,
 binary search), a string table, then one record per game. A mod is a deflated zip named by its SHA-256.

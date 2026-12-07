@@ -15,7 +15,9 @@ import io
 import json
 import os
 import re
+import shutil
 import struct
+import subprocess
 import sys
 import tempfile
 import urllib.request
@@ -25,13 +27,18 @@ from pathlib import Path
 from urllib.parse import urlsplit
 
 MAGIC = b'NXDB'
-ABI = 1
+ABI = 2
 TEXT_FORMAT = 1
 HEADER = struct.Struct('<4sHHIIIIII')  # magic, abi, reserved, revision, games, strings off/size, records off/size
 INDEX = struct.Struct('<QII')          # title id, record offset, record size (sorted by title id)
 KINDS = {'patch': 0, 'cheat': 1, 'mod': 2, 'translation': 3}
 # Mod flags: bit 0 on by default, bit 1 a fix (mod.json "category")
 CATEGORIES = ('enhancement', 'fix')
+# What an add-on does, shown next to its category (a patch, a mod, cheats): "fps" raises or unlocks the frame rate,
+# "resolution" changes the rendering resolution, "aa" turns anti-aliasing off or changes it, "graphics" other visual
+# changes (fog, shadows, LOD), "camera" field of view or camera, "ui" the interface, "gameplay" game rules (cheats),
+# "performance" speeds the game up without changing what it shows.
+TAGS = ('fps', 'resolution', 'aa', 'graphics', 'camera', 'ui', 'gameplay', 'performance')
 FLAG_ON, FLAG_FIX = 1, 2
 NXPATCH_FORMAT = 1                     # the newest .nxpatch format this tool reads
 TITLE_DIR = re.compile(r'^([0-9A-F]{16}) (.+)$')
@@ -120,9 +127,10 @@ def read_nxpatch(path):
     return build, version, params
 
 
-def mod_zip(root):
+def mod_zip(root, meta=None):
     """The mod folder as a deflated zip with fixed dates, order and level: the same files give the same bytes, so the
-    same hash, for a given zlib (CI pins Python). NXEmu reads stored and deflated entries."""
+    same hash, for a given zlib (CI pins Python). NXEmu reads stored and deflated entries. meta: the mod.json to
+    write in place of the folder's (the build states what NXEmu reads, such as enabled_by_default)."""
     out = io.BytesIO()
     with zipfile.ZipFile(out, 'w', zipfile.ZIP_DEFLATED, compresslevel=9) as z:
         for path in sorted(p for p in root.rglob('*') if p.is_file()):
@@ -130,8 +138,17 @@ def mod_zip(root):
             info.external_attr = 0o644 << 16
             info.compress_type = zipfile.ZIP_DEFLATED
             info.compress_level = 9
-            z.writestr(info, path.read_bytes())
+            data = path.read_bytes()
+            if meta is not None and path == root / 'mod.json':
+                data = (json.dumps(meta, ensure_ascii=False, indent=4) + '\n').encode('utf-8')
+            z.writestr(info, data)
     return out.getvalue()
+
+
+def read_tags(value, where):
+    check(isinstance(value, list) and all(t in TAGS for t in value) and len(set(value)) == len(value),
+          f'{where}: tags are some of {", ".join(TAGS)}')
+    return value
 
 
 EXEFS_MODULE = re.compile(r'^(main\.npdm|subsdk\d+|sdk|rtld|main)$')
@@ -192,7 +209,21 @@ def read_mod(folder):
     # them out of the add-ons list unless asked, so a fix must be on by default. "enhancement" (the default) for the rest.
     category = meta.get('category', 'enhancement')
     check(category in CATEGORIES, f'{folder}: category is one of {", ".join(CATEGORIES)}')
-    check(category != 'fix' or meta.get('enabled_by_default', True) is True, f'{folder}: a fix must be on by default')
+    # Only fixes are on by default: patches, cheats and translations are installed for the library's games but stay
+    # off until the user turns them on (mod.json "enabled_by_default": true for an exception)
+    enabled = meta.get('enabled_by_default', category == 'fix')
+    check(isinstance(enabled, bool), f'{folder}: enabled_by_default is true or false')
+    check(category != 'fix' or enabled, f'{folder}: a fix must be on by default')
+    tags = read_tags(meta.get('tags', []), folder)
+    # mod.json "kind": "translation" for a mod whose files translate the game; "languages" names them
+    kind = 'mod' if 'mod' in kinds else 'patch' if 'patch' in kinds else 'cheat'
+    if meta.get('kind') is not None:
+        check(meta['kind'] == 'translation' and kind == 'mod', f'{folder}: kind can only say "translation", for RomFS files')
+        kind = 'translation'
+    languages = meta.get('languages', [])
+    check(isinstance(languages, list) and all(isinstance(l, str) and LANGUAGE.match(l) for l in languages),
+          f'{folder}: languages are interface language codes like "fr"')
+    check(kind != 'translation' or languages, f'{folder}: a translation names its languages')
     check(category != 'fix' or not params, f'{folder}: a fix has no parameters (it is not shown)')
     # mod.json "shader_capture": "keep" for a mod whose RomFS files change no shader (a translation), "off" for code
     # patches or cheats that change the graphics (a resolution, a shader swap). Without it NXEmu keeps recording the
@@ -200,11 +231,11 @@ def read_mod(folder):
     # that say @changes_shaders.
     capture = meta.get('shader_capture')
     check(capture in (None, 'keep', 'off'), f'{folder}: shader_capture is "keep" or "off"')
-    payload = mod_zip(folder)
+    payload = mod_zip(folder, meta | {'enabled_by_default': enabled})
     return {
         'name': meta['name'], 'description': meta.get('description', ''), 'license': meta.get('license') or 'permission',
-        'kind': 'mod' if 'mod' in kinds else 'patch' if 'patch' in kinds else 'cheat',
-        'enabled_by_default': bool(meta.get('enabled_by_default', True)), 'category': category,
+        'kind': kind, 'tags': tags, 'languages': languages,
+        'enabled_by_default': enabled, 'category': category,
         'builds': builds, 'params': params or [], 'payload': payload, 'labels': labels, 'author': meta.get('author', ''),
         'folder': folder.name, 'has_license_file': (folder / 'LICENSE').is_file(),
     }
@@ -254,7 +285,7 @@ def read_external(path):
         check(str(entry['url']).startswith('https://'), f'{where}: url must be an https URL')
         check(len(entry.get('sha256', '')) == 64 and HEX.match(entry['sha256']), f'{where}: sha256 of the archive')
         check(0 < int(entry.get('size', 0)) <= MAX_EXTERNAL, f'{where}: size of the archive')
-        check(entry.get('format', 'zip') == 'zip', f'{where}: only zip archives can be installed for now')
+        check(entry.get('format', 'zip') in ('zip', '7z'), f'{where}: format is zip or 7z')
     else:
         check(not any(k in entry for k in ('sha256', 'size', 'root', 'format')), f'{where}: sha256, size, root and format belong to url')
     files = entry.get('files', [])
@@ -288,10 +319,11 @@ def read_external(path):
     return {
         'name': entry['name'], 'kind': kind, 'url': entry.get('url', ''), 'homepage': entry['homepage'],
         'sha256': entry.get('sha256', '0' * 64).lower(), 'size': int(entry.get('size', 0)), 'root': root,
+        'format': entry.get('format', 'zip'),
         'files': [{'path': f['path'], 'url': f['url'], 'sha256': f['sha256'].lower(), 'size': int(f['size'])} for f in files],
         'description': entry.get('description', ''), 'author': entry.get('author', ''),
         'license': entry.get('license') or 'permission', 'languages': languages, 'versions': versions,
-        'builds': [(b, v) for b, v in builds],
+        'builds': [(b, v) for b, v in builds], 'tags': read_tags(entry.get('tags', []), where),
     }
 
 
@@ -578,6 +610,8 @@ def encode(games, revision):
                 r += s(p['name']) + s(p['default']) + struct.pack('<BB', int(p['live']), len(p['values']))
                 for v in p['values']:
                     r += s(v)
+            for key in ('tags', 'languages'):
+                r += struct.pack('<B', len(mod[key])) + b''.join(s(v) for v in mod[key])
         for sh in game['shaders']:
             r += struct.pack('<B', len(sh['versions'])) + b''.join(s(v) for v in sh['versions']) + bytes.fromhex(sh['context'])
             for key in ('nxshader', 'recipes'):
@@ -587,7 +621,7 @@ def encode(games, revision):
             r += s(ex['name']) + struct.pack('<B', KINDS[ex['kind']]) + s(ex['url']) + bytes.fromhex(ex['sha256'])
             r += struct.pack('<Q', ex['size']) + s(ex['root']) + s(ex['homepage']) + s(ex['description'])
             r += s(ex['author']) + s(ex['license'])
-            for key in ('languages', 'versions'):
+            for key in ('languages', 'versions', 'tags'):
                 r += struct.pack('<B', len(ex[key])) + b''.join(s(v) for v in ex[key])
             r += struct.pack('<B', len(ex['builds'])) + b''.join(build_id(b) + s(v) for b, v in ex['builds'])
             r += struct.pack('<B', len(ex['files']))
@@ -661,6 +695,8 @@ class Reader:
                 name, default = text(), text()
                 live, count = take('<BB')
                 mod['params'].append({'name': name, 'default': default, 'live': bool(live), 'values': [text() for _ in range(count)]})
+            mod['tags'] = [text() for _ in range(take('<B'))]
+            mod['languages'] = [text() for _ in range(take('<B'))]
             game['mods'].append(mod)
         for _ in range(shaders):
             sh = {'versions': [text() for _ in range(take('<B'))], 'context': raw(32).hex()}
@@ -675,6 +711,7 @@ class Reader:
             ex['root'], ex['homepage'], ex['description'], ex['author'], ex['license'] = (text() for _ in range(5))
             ex['languages'] = [text() for _ in range(take('<B'))]
             ex['versions'] = [text() for _ in range(take('<B'))]
+            ex['tags'] = [text() for _ in range(take('<B'))]
             ex['builds'] = [(raw(32).hex().upper(), text()) for _ in range(take('<B'))]
             ex['files'] = []
             for _ in range(take('<B')):
@@ -797,9 +834,9 @@ def write_site(games, locales, revision, out):
         'title': f'{g["title"]:016X}', 'name': g['name'], 'folder': g['folder'],
         'metadata': g['metadata'], 'resources': g['resources'],
         'mods': [{k: m[k] for k in ('name', 'description', 'license', 'kind', 'labels', 'author', 'has_license_file',
-                                    'folder', 'params')} | {'builds': [list(b) for b in m['builds']]} for m in g['mods']],
+                                    'folder', 'params', 'category', 'tags', 'languages', 'enabled_by_default')} | {'builds': [list(b) for b in m['builds']]} for m in g['mods']],
         'external': [{k: e[k] for k in ('name', 'kind', 'homepage', 'size', 'description', 'author', 'license',
-                                        'languages', 'versions')} | {'builds': [list(b) for b in e['builds']],
+                                        'languages', 'versions', 'tags')} | {'builds': [list(b) for b in e['builds']],
                                                                      'size': e['size'] + sum(f['size'] for f in e['files'])}
                      for e in g['external']],
         'shaders': [{'versions': sh['versions'], 'size': sh['nxshader']['size'], 'url': sh['nxshader']['url'],
@@ -827,7 +864,7 @@ def write_site(games, locales, revision, out):
     index = []
     for game in data['games']:
         metadata = game['metadata']
-        addons = ([[m['kind'], m['name'], versions_of(m)] for m in game['mods']] +
+        addons = ([['fix' if m['category'] == 'fix' else m['kind'], m['name'], versions_of(m)] for m in game['mods']] +
                   [[e['kind'], e['name'], versions_of(e)] for e in game['external']] +
                   [['shader', '', sh['versions']] for sh in game['shaders']] +
                   [[r['kind'], r['name'], r.get('versions', [])] for r in game['resources']])
@@ -881,6 +918,33 @@ def download(url, sha, expected, what):
     return data
 
 
+SEVEN_ZIP = b'7z\xbc\xaf\x27\x1c'
+
+
+def archive_files(data):
+    """(name, bytes) of each file in a zip or 7z archive (what NxEmu installs from). 7z goes through the 7-Zip command
+    line (7zz or 7z: brew install sevenzip, apt install 7zip), which refuses unsafe paths; links are refused here."""
+    head = data.read(6)
+    data.seek(0)
+    if head != SEVEN_ZIP:
+        with zipfile.ZipFile(data) as z:
+            return [(n, z.read(n)) for n in z.namelist() if not n.endswith('/')]
+    tool = shutil.which('7zz') or shutil.which('7z')
+    check(tool, '7z archive: install 7-Zip (7zz or 7z) to check it')
+    with tempfile.TemporaryDirectory() as tmp:
+        archive = Path(tmp) / 'archive.7z'
+        archive.write_bytes(data.read())
+        out = Path(tmp) / 'out'
+        result = subprocess.run([tool, 'x', '-y', '-bso0', '-bsp0', '-snl', f'-o{out}', str(archive)], capture_output=True, text=True)
+        check(result.returncode == 0, f'7z archive: {result.stderr.strip() or "cannot extract"}')
+        files = []
+        for path in sorted(out.rglob('*')):
+            check(not path.is_symlink(), f'7z archive: link {path.relative_to(out).as_posix()}')
+            if path.is_file():
+                files.append((path.relative_to(out).as_posix(), path.read_bytes()))
+        return files
+
+
 def external(args):
     """Downloads each external archive, checks its size and hash, finds the mod in it and derives what it patches.
     --write stores the derived build ids in the entry; without it they must already match (what CI checks)."""
@@ -898,9 +962,11 @@ def external(args):
             names, ignored = [], []
             if entry['url']:
                 data = download(entry['url'], entry['sha256'], entry['size'], 'archive')
-                with data, zipfile.ZipFile(data) as z:
+                with data:
+                    check((data.read(6) == SEVEN_ZIP) == (entry['format'] == '7z'), f'the archive is not {entry["format"]}')
+                    data.seek(0)
                     prefix = entry['root'] + '/' if entry['root'] else ''
-                    in_archive = [(n[len(prefix):], z.read(n)) for n in z.namelist() if n.startswith(prefix) and not n.endswith('/')]
+                    in_archive = [(n[len(prefix):], b) for n, b in archive_files(data) if n.startswith(prefix)]
                 check(in_archive, f'nothing under {prefix or "the archive root"}')
                 for n, _ in in_archive:
                     check(not n.startswith('/') and '..' not in n.split('/'), f'unsafe path {n}')

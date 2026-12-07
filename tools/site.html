@@ -446,6 +446,7 @@ const ICONS = {
   patch: '<path d="M7 3H4v3m9-3h3v3M4 13v3h3m9-3v3h-3M7 9h6m-3-3v6"/>',
   mod: '<path d="m10 3 6 3.5v7L10 17l-6-3.5v-7L10 3Z M4 6.5l6 3.5 6-3.5M10 10v7"/>',
   cheat: '<path d="m11 2-7 9h5l-1 7 8-10h-5l1-6"/>',
+  fix: '<path d="M12.5 3.5a4 4 0 0 0-5 5L3 13l4 4 4.5-4.5a4 4 0 0 0 5-5l-2.5 2.5-2.5-.5-.5-2.5 2.5-2.5Z"/>',
   translation: '<path d="M3 5h10M8 3v2m3 0c-.5 4-3 7-7 9m2-7c1 2 3 4 5 5m1 5 3-7 3 7m-5-2h4"/>',
   shader: '<path d="m10 2 1.8 5.2L17 9l-5.2 1.8L10 16l-1.8-5.2L3 9l5.2-1.8L10 2Zm6 11v4m-2-2h4"/>',
   play: '<path d="M7 4v12l9-6-9-6Z"/>',
@@ -475,7 +476,13 @@ function loadGameBanner(game) {
 $('#games').addEventListener('error', event => {
   if (event.target.matches?.('.game-cover img, .game-banner')) event.target.hidden = true;
 }, true);
-function addonHtml({name, kind, description, author, license, licenseUrl, details, links}) {
+// The kind, then what it does: "Patch · Frame rate", "Translation · Français"
+function kindLabel(kind, tags = [], languages = []) {
+  const names = new Intl.DisplayNames(lang, {type: 'language'});
+  const extra = kind === 'translation' ? languages.map(code => names.of(code)) : tags.map(tag => tr('tag_' + tag));
+  return [tr(kind), ...extra].join(' · ');
+}
+function addonHtml({name, kind, description, author, license, licenseUrl, details, links, label: kindText}) {
   const authorText = author ? `<span class="addon-author">${icon('author', 13)}${esc(author)}</span>` : '';
   let licenseMark = '';
   if (license === 'permission' || license === 'none') {
@@ -488,7 +495,7 @@ function addonHtml({name, kind, description, author, license, licenseUrl, detail
   }
   return `<article class="addon-card" data-kind="${kind}">
     <div class="addon-main"><div class="addon-head"><span class="addon-icon">${icon(kind)}</span>
-      <div><small>${esc(tr(kind))}</small><h3 class="addon-title">${esc(name)}</h3></div></div>
+      <div><small>${esc(kindText || tr(kind))}</small><h3 class="addon-title">${esc(name)}</h3></div></div>
       ${description ? `<p class="addon-desc">${esc(description)}</p>` : ''}
       ${details ? `<div class="meta">${details}</div>` : ''}
     </div>
@@ -501,13 +508,16 @@ function modHtml(game, m) {
     return `<span>${esc(label(l?.label) || p.name)}${l?.unit ? ' (' + esc(l.unit) + ')' : ''}: ${p.values.map(esc).join(' / ')}${p.live ? ' · ' + esc(tr('live')) : ''}</span>`;
   });
   const path = `games/${encodeURIComponent(game.folder)}/mods/${encodeURIComponent(m.folder)}`;
-  return addonHtml({...m, description, licenseUrl: m.has_license_file ? `${repo}/blob/main/${path}/LICENSE` : '',
+  const kind = m.category === 'fix' ? 'fix' : m.kind;
+  const state = m.category === 'fix' ? tr('auto_fix_hint') : m.kind === 'mod' ? '' : tr('off');
+  return addonHtml({...m, kind, label: kindLabel(kind, m.tags, m.languages), description: [description, state].filter(Boolean).join(' — '),
+    licenseUrl: m.has_license_file ? `${repo}/blob/main/${path}/LICENSE` : '',
     details: versionsHtml(versionsOf(m)) + params.join(''), links: `<a href="${repo}/tree/main/${path}">${esc(tr('files'))}</a>`});
 }
 function externalHtml(game, e) {
   const description = label(game.metadata.addon_descriptions?.[e.name]) || label(e.description);
   const langs = e.languages.map(l => `<span class="tag lang">${esc(l)}</span>`).join('');
-  return addonHtml({...e, description, details: versionsHtml(versionsOf(e)) + langs + `<span>${size(e.size)}</span>`,
+  return addonHtml({...e, description, label: kindLabel(e.kind, e.tags, e.languages), details: versionsHtml(versionsOf(e)) + langs + `<span>${size(e.size)}</span>`,
     links: `<a href="${esc(e.homepage)}">${esc(tr('homepage'))}</a>`});
 }
 function shaderHtml(s) {
@@ -617,13 +627,13 @@ function resourceHtml(game, r) {
 }
 function detailEntries(g) {
   return [
-    ...g.mods.map(m => ({kind: m.kind, name: m.name, versions: versionsOf(m), render: () => modHtml(g, m)})),
+    ...g.mods.map(m => ({kind: m.category === 'fix' ? 'fix' : m.kind, name: m.name, versions: versionsOf(m), render: () => modHtml(g, m)})),
     ...g.external.map(e => ({kind: e.kind, name: e.name, versions: versionsOf(e), render: () => externalHtml(g, e)})),
     ...g.shaders.map(s => ({kind: 'shader', name: tr('shader'), versions: s.versions, render: () => shaderHtml(s)})),
     ...g.resources.map(r => ({kind: r.kind, name: r.name, versions: r.versions || [], render: () => resourceHtml(g, r)}))
   ];
 }
-const FILTERS = {all: 'all', patch: 'patches', cheat: 'cheat', mod: 'mods', translation: 'translations', shader: 'shaders'};
+const FILTERS = {all: 'all', fix: 'fixes', patch: 'patches', cheat: 'cheat', mod: 'mods', translation: 'translations', shader: 'shaders'};
 const gameViews = new Map();
 const gameFilters = new Map();
 const PAGE_SIZE = 40;
