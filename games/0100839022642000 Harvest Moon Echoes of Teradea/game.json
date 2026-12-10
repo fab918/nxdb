@@ -1,0 +1,8 @@
+{
+    "name": "Harvest Moon: Echoes of Teradea",
+    "addon_ids": {
+        "mod": {
+            "Harvest Moon Controller Lock Fix": "controller-lock"
+        }
+    }
+}

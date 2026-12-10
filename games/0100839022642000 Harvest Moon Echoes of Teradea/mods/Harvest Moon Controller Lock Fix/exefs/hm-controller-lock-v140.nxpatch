@@ -1,0 +1,20 @@
+# Harvest Moon: Echoes of Teradea [0100839022642000] 1.4.0 - Controller Lock Fix
+# Stops the random hang on the loading screen at startup (no frame is ever shown).
+# NXEmu patch sets (nxemu-loader core/file_sys/patch_sets.h).
+# Each controller object has a lock: an atomic counter (+0x10) with a semaphore for the waiters. The lock function
+# (main+1137bb0) takes it, runs the controller's update only when the controller is active (+0x88), then releases it.
+# When the controller is not active it returns without releasing it, so the lock is lost for good.
+# At startup the main thread adds the controller to a new engine thread's tick list a few instructions before it
+# marks it active. On the console the main thread always wins; in an emulator, where code that runs for the first
+# time is compiled first, the engine thread sometimes ticks the controller in between, and the main thread and the
+# engine thread then wait on the lock forever.
+# Both early returns now go to the release instead.
+
+@nsobid-C31E4025FBE2C43495BE1D4AF6B3F04C
+@version 1.4.0
+@keeps_shaders
+
+set lock - 1
+
+site lock main 1137bdc 340005c8 34000368   # not active after taking the lock: cbz w8 to the release, not the return
+site lock main 1137cb0 17fffff9 17ffffe6   # not active after waiting for the lock: b to the release, not the return

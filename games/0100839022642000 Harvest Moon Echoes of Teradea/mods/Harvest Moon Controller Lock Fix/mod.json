@@ -1,0 +1,19 @@
+{
+    "name": "Harvest Moon Controller Lock Fix",
+    "description": "Stops the random hang on the loading screen at startup: the game no longer keeps a controller's lock when the controller is not active yet.",
+    "category": "fix",
+    "game_versions": [
+        "1.0.0",
+        "1.4.0"
+    ],
+    "enabled_by_default": true,
+    "license": "MIT",
+    "author": "fab918",
+    "credits": [
+        {
+            "name": "fab918",
+            "work": "the controller lock fix for 1.0.0 and 1.4.0",
+            "license": "MIT"
+        }
+    ]
+}
